@@ -1462,6 +1462,19 @@ void main() {
       for (final c in _updates(e)) (c as CommandDto_UpdateTask).patch,
     ];
 
+    testWidgets('after_back_was_refused', (tester) async {
+      final engine = await edited(tester);
+      await _back(tester);
+      expect(find.textContaining('Go back again to save'), findsOneWidget);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(patches(engine), hasLength(2));
+      expect(patches(engine).last.title, 'Ring');
+      expect(patches(engine).last.repeat, isA<PatchRepeat_Keep>());
+    });
+
     /// The app is left and opened again, before the save is answered.
     void leaveAndReturn(WidgetTester tester) {
       for (final s in const [

@@ -196,12 +196,15 @@ class _TaskDetailScreenState extends State<TaskDetailScreen>
   /// Saves the draft without waiting and without any context: for the app
   /// being left and for the screen being torn down by something other than
   /// back (a notification opening another task). Not while a leave, complete
-  /// or delete is under way (they own the draft), and not a draft that just
-  /// failed to save (the person was told and chose to discard it).
+  /// or delete is under way (they own the draft). A draft that just failed to
+  /// save isn't sent again (the person was told), unless only its repeat was
+  /// refused: then the rest is.
   void _saveInBackground() {
     final scope = _scope;
-    if (scope == null || _leaving || _draftUnchangedSinceFailure) return;
-    _sendDraft(scope);
+    if (scope == null || _leaving) return;
+    final failed = _draftUnchangedSinceFailure;
+    if (failed && _refusedRepeat == null) return;
+    _sendDraft(scope, withRepeat: !failed);
   }
 
   /// Sends what the draft changed, without its repeat if not [withRepeat].
