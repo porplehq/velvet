@@ -420,9 +420,15 @@ mod unix {
     /// them with the dates (they are Velvet's keys, so this is Velvet's call).
     /// Instead, each must name the local day of its date in the successor.
     fn check_full(rt: &tokio::runtime::Runtime, c: &FullCase) -> Result<(), String> {
-        let t0 = Utc::now();
-        let (before, after, theirs, uuid) = rt.block_on(tc_full(c));
-        let t1 = Utc::now();
+        // TaskChampion reads its own clock: both must be in the same second.
+        let (t0, (before, after, theirs, uuid), t1) = loop {
+            let t0 = Utc::now();
+            let done = rt.block_on(tc_full(c));
+            let t1 = Utc::now();
+            if t0.timestamp() == t1.timestamp() {
+                break (t0, done, t1);
+            }
+        };
         let r = complete_iterative(&before, uuid, t0, New_York).map_err(|e| format!("{e}"))?;
 
         match (&theirs, &r.successor) {
@@ -514,9 +520,14 @@ mod unix {
             .unwrap();
         let mut failures = Vec::new();
         for c in cases() {
-            let before = Utc::now();
-            let theirs = rt.block_on(tc_successor(&c));
-            let now = before; // TaskChampion read its clock between `before` and now.
+            // TaskChampion reads its own clock: both must be in the same second.
+            let (now, theirs) = loop {
+                let before = Utc::now();
+                let theirs = rt.block_on(tc_successor(&c));
+                if Utc::now().timestamp() == before.timestamp() {
+                    break (before, theirs);
+                }
+            };
             let anchor = c.due.or(c.scheduled).or(c.wait).unwrap();
             let it = IterType::parse(c.iter_type).unwrap();
             let count = c.iter_count.unwrap_or(1);
