@@ -21,10 +21,11 @@ use velvet_core::engine::{Engine, is_choose_join};
 use velvet_core::join::JoinMode;
 use velvet_core::key::{EncryptionKey, KeyFormat, parse_key};
 use velvet_core::pairing::{PairCode, SCHEME};
+use velvet_core::repair::{Need, Repair};
 use velvet_core::rotation::{self, Committed, PendingOutcome, pending_outcome};
 use velvet_core::sync::{
     KeyCheck, ServerProbe, ServerUrl, Session, SyncConfig, SyncOutcome, check_key,
-    check_moved_session, probe, session_url,
+    check_moved_session, probe, redact, session_url,
 };
 use velvet_core::taskwarrior::{self, TOKEN_NAME};
 
@@ -783,9 +784,31 @@ pub async fn sync(
     engine: &Engine,
     dir: &Path,
     json: bool,
-    mut s: SessionSync,
+    s: SessionSync,
     mode: Option<SyncMode>,
 ) -> Result<()> {
+    let (outcome, replayed, _) = sync_now(engine, dir, s, mode).await?;
+    if json {
+        return print_json(&serde_json::json!({
+            "changed": outcome.changed,
+            "sent": outcome.sent,
+            "put_back": if replayed.is_some() { 0 } else { outcome.put_back },
+            "applied": replayed.map_or(0, |r| r.applied),
+            "left_out": outcome.left_out,
+        }));
+    }
+    print_changes(&outcome, replayed);
+    println!("{}", crate::sync_summary(&outcome));
+    Ok(())
+}
+
+/// [`sync`] without a word about what it did, and what it synced with.
+async fn sync_now(
+    engine: &Engine,
+    dir: &Path,
+    mut s: SessionSync,
+    mode: Option<SyncMode>,
+) -> Result<(SyncOutcome, Option<Replayed>, SyncConfig)> {
     let mode = if s.finish_rotation && mode.is_none() {
         Some(SyncMode::Rejoin)
     } else {
@@ -829,6 +852,7 @@ pub async fn sync(
         files::write_server(dir, &s.server, s.checked)?;
     }
     let cfg = SyncConfig::session(&s.server, &s.session, s.client_id, &s.key, s.format, false);
+    let with = cfg.clone();
     let result = match mode {
         None if last == Some(s.client_id) => {
             let synced = engine.sync_own(cfg).await;
@@ -852,18 +876,7 @@ pub async fn sync(
         }
     };
     write_last_client(dir, s.client_id);
-    if json {
-        return print_json(&serde_json::json!({
-            "changed": outcome.changed,
-            "sent": outcome.sent,
-            "put_back": if replayed.is_some() { 0 } else { outcome.put_back },
-            "applied": replayed.map_or(0, |r| r.applied),
-            "left_out": outcome.left_out,
-        }));
-    }
-    print_changes(&outcome, replayed);
-    println!("{}", crate::sync_summary(&outcome));
-    Ok(())
+    Ok((outcome, replayed, with))
 }
 
 /// Says what was done with this device's changes, by a rejoin or for a server
@@ -1690,9 +1703,18 @@ pub fn key_show(dir: &Path, json: bool, yes_show_key: bool, raw: bool) -> Result
 const TASKWARRIOR_RC_FIRST_LINE: &str =
     "# Written by velvet taskwarrior. Run it again to replace this file.";
 const TASKWARRIOR_DONE: &str = "Taskwarrior is set up. Run `task sync`.";
-const TASKWARRIOR_ROTATED: &str = "Taskwarrior was signed out. To set it up again: sync it first if you can, then move ~/.task/taskchampion.sqlite3 aside, run `velvet taskwarrior`, and run `task sync`.";
+const TASKWARRIOR_ROTATED: &str = "Taskwarrior was signed out. To set it up again, run `velvet taskwarrior`, then `velvet taskwarrior --repair`.";
 const TASKWARRIOR_PASSWORD: &str =
     "Taskwarrior was signed out. Run `velvet taskwarrior` to set it up again.";
+
+const NO_TASK: &str =
+    "Can't run `task`. Run this on the computer (or in the WSL) where Taskwarrior is.";
+const NOT_SET_UP: &str = "Taskwarrior isn't set up for this account. Run `velvet taskwarrior`, then `velvet taskwarrior --repair`.";
+const NOTHING_TO_REPAIR: &str =
+    "Nothing to repair. Run `task sync`. If it fails, run `velvet taskwarrior` first.";
+const OTHER_TASKS: &str = "None of Taskwarrior's tasks were ever in this account. Add them to it?";
+const NOT_THESE_TASKS: &str = "None of Taskwarrior's tasks were ever in this account, so nothing was changed. To add them, run `velvet taskwarrior --repair --yes`.";
+const TASK_SYNC_FAILED: &str = "Taskwarrior couldn't sync, so its database was left as it is. Run `velvet taskwarrior`, then `velvet taskwarrior --repair`.";
 
 /// Whether `x` is a token `velvet taskwarrior` (or the web, or Android) made.
 fn is_taskwarrior(x: &SessionInfo) -> bool {
@@ -1811,13 +1833,110 @@ fn task_version() -> Option<String> {
 /// (which reads the same `$TASKRC`): the user's own or Taskwarrior's
 /// default. `None` when it can't be read.
 fn task_report_filter(report: &str) -> Option<String> {
+    task_get(&format!("rc.report.{report}.filter"))
+}
+
+/// What `task _get <name>` prints. `None` when it can't be read.
+fn task_get(name: &str) -> Option<String> {
     let out = std::process::Command::new("task")
-        .args(["_get", &format!("rc.report.{report}.filter")])
+        .args(["_get", name])
         .stdin(std::process::Stdio::null())
         .output()
         .ok()
         .filter(|o| o.status.success())?;
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// `velvet taskwarrior --repair`: for a Taskwarrior that can't sync any more
+/// since the server was restored from a backup or lost the account's tasks, or
+/// since the key was replaced (see [`velvet_core::repair`]).
+pub async fn taskwarrior_repair(engine: &Engine, dir: &Path, json: bool, yes: bool) -> Result<()> {
+    let version = task_version().ok_or_else(|| anyhow!(NO_TASK))?;
+    taskwarrior::check_task_version(&version).map_err(|e| anyhow!(e))?;
+    if taskwarrior::parse_task_version(&version).is_none() {
+        bail!(taskwarrior::MIN_VERSION_TEXT);
+    }
+    let s = session_sync(dir)
+        .await?
+        .ok_or_else(|| anyhow!(NOT_SIGNED_IN))?;
+    let client_id = task_get("rc.sync.server.client_id").and_then(|id| Uuid::parse_str(&id).ok());
+    if client_id != Some(s.client_id) {
+        bail!(NOT_SET_UP);
+    }
+    // Taskwarrior's own answer: it knows $TASKRC, $TASKDATA and includes.
+    let data = task_get("rc.data.location").filter(|d| !d.is_empty());
+    let data = std::path::absolute(data.ok_or_else(|| anyhow!(NO_TASK))?)?;
+    let mut repair = Repair::begin(&data, engine.snapshot().tz).await?;
+
+    // What this device can put back comes first.
+    let (outcome, replayed, cfg) = sync_now(engine, dir, s, None).await?;
+    if !json {
+        print_changes(&outcome, replayed);
+    }
+    match repair.need(&cfg).await? {
+        Need::NeverSynced => bail!("Taskwarrior hasn't synced yet. Run `task sync`."),
+        Need::Nothing if json => return print_json(&serde_json::json!({ "repaired": false })),
+        Need::Nothing => {
+            println!("{NOTHING_TO_REPAIR}");
+            return Ok(());
+        }
+        Need::OtherTasks if !prompt::confirm(OTHER_TASKS, yes)? => {
+            bail!("{NOT_THESE_TASKS}")
+        }
+        Need::OtherTasks | Need::Repair => {}
+    }
+    let sent = repair.send(&cfg).await?;
+    // Everything is in the account now, whatever happens below.
+    engine.sync_own(cfg).await?;
+    task_sync(&repair.new_database()?)?;
+    let old = repair.finish().await?;
+    if json {
+        return print_json(&serde_json::json!({
+            "repaired": true,
+            "put_back": sent.put_back,
+            "left_out": sent.left_out,
+            "old_database": old,
+        }));
+    }
+    match sent.put_back {
+        0 => {}
+        1 => println!("1 change from Taskwarrior was added to your account."),
+        n => println!("{n} changes from Taskwarrior were added to your account."),
+    }
+    match sent.left_out {
+        0 => {}
+        1 => println!(
+            "1 change from Taskwarrior wasn't added: the account has a newer version, or deleted it."
+        ),
+        n => println!(
+            "{n} changes from Taskwarrior weren't added: the account has newer versions, or deleted them."
+        ),
+    }
+    println!(
+        "Taskwarrior syncs again. Its old tasks are in {}",
+        old.display()
+    );
+    Ok(())
+}
+
+/// Runs `task sync` with its database in `data`.
+fn task_sync(data: &Path) -> Result<()> {
+    let out = std::process::Command::new("task")
+        .args([
+            "rc.hooks=0",
+            "rc.confirmation=0",
+            "rc.verbose=nothing",
+            "sync",
+        ])
+        .env("TASKDATA", data)
+        .stdin(std::process::Stdio::null())
+        .output()?;
+    if out.status.success() {
+        return Ok(());
+    }
+    // It names the server's URL, token included.
+    let why = redact(String::from_utf8_lossy(&out.stderr).trim());
+    bail!("{why}\n{TASK_SYNC_FAILED}")
 }
 
 /// What `velvet taskwarrior` says at the end.

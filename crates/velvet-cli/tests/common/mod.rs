@@ -11,7 +11,7 @@ use std::path::Path;
 /// Variables the CLI reads; cleared from every child unless a test sets them.
 /// (`velvet taskwarrior` also reads `HOME` and `USERPROFILE`: its tests point
 /// them at temp dirs.)
-pub const ENV: [&str; 8] = [
+pub const ENV: [&str; 9] = [
     "VELVET_DATA",
     "VELVET_TOKEN",
     "VELVET_KEY",
@@ -19,6 +19,7 @@ pub const ENV: [&str; 8] = [
     "VELVET_CLIENT_ID",
     "VELVET_KEY_FORMAT",
     "TASKRC",
+    "TASKDATA",
     "XDG_CONFIG_HOME",
 ];
 

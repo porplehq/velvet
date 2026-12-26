@@ -140,6 +140,17 @@ impl History {
         version.is_nil() || self.versions.iter().any(|(id, _)| *id == version)
     }
 
+    /// Every record that was ever in it.
+    #[cfg(feature = "native")]
+    pub(crate) fn created(&self) -> HashSet<Uuid> {
+        let ops = self.versions.iter().flat_map(|(_, ops)| ops);
+        let created = ops.filter_map(|op| match op {
+            Op::Create { uuid } => Some(*uuid),
+            _ => None,
+        });
+        created.collect()
+    }
+
     /// What was put there by `upload` ([`signed`]), or later.
     pub(crate) fn created_since(&self, upload: Uuid) -> HashSet<Uuid> {
         let created = |ops: &[Op]| -> HashSet<Uuid> {

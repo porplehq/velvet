@@ -335,9 +335,16 @@ enum Cmd {
         /// too, so it keeps working.
         #[arg(long, conflicts_with = "yes")]
         print: bool,
-        /// Add the include line to the taskrc without asking.
+        /// Answer yes: add the include line to the taskrc, or with
+        /// `--repair` tasks that this account never had.
         #[arg(long)]
         yes: bool,
+        /// Get a Taskwarrior that can't sync any more ("410 Gone", or "out
+        /// of sync") going again, after the server was restored from a
+        /// backup or lost your tasks. Nothing is lost: later edits win, and
+        /// Taskwarrior's old database is kept.
+        #[arg(long, conflicts_with = "print")]
+        repair: bool,
     },
     /// Show the sync server. To use another one, run `velvet login --server <url>`.
     Server {
@@ -567,7 +574,11 @@ async fn run(cli: Cli) -> Result<()> {
         Cmd::Key {
             cmd: KeyCmd::Show { yes_show_key, raw },
         } => account_cmd::key_show(&dir, json, yes_show_key, raw),
-        Cmd::Taskwarrior { print, yes } => account_cmd::taskwarrior(&dir, json, print, yes).await,
+        Cmd::Taskwarrior {
+            print,
+            yes,
+            repair: false,
+        } => account_cmd::taskwarrior(&dir, json, print, yes).await,
         cmd => {
             create_data_dir(&dir)?;
             let cfg = EngineConfig::local();
@@ -990,6 +1001,9 @@ async fn run_engine(engine: &Engine, dir: &Path, json: bool, cmd: Cmd) -> Result
                 None => bail!("This device isn't signed in. Run `velvet login`."),
             }
         }
+        Cmd::Taskwarrior { yes, .. } => {
+            account_cmd::taskwarrior_repair(engine, dir, json, yes).await?
+        }
         Cmd::Login {
             server,
             email,
@@ -1190,7 +1204,6 @@ async fn run_engine(engine: &Engine, dir: &Path, json: bool, cmd: Cmd) -> Result
         | Cmd::Password { .. }
         | Cmd::Devices { .. }
         | Cmd::Token { .. }
-        | Cmd::Taskwarrior { .. }
         | Cmd::Key {
             cmd: KeyCmd::Show { .. },
         } => {

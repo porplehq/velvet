@@ -478,7 +478,7 @@ fn rotate_says_taskwarrior_was_signed_out() {
     assert_eq!(out.code, 0, "{}", out.all());
     assert!(
         out.stdout.contains(
-            "Taskwarrior was signed out. To set it up again: sync it first if you can, then move ~/.task/taskchampion.sqlite3 aside, run `velvet taskwarrior`, and run `task sync`."
+            "Taskwarrior was signed out. To set it up again, run `velvet taskwarrior`, then `velvet taskwarrior --repair`."
         ),
         "{}",
         out.all()
@@ -627,4 +627,136 @@ fn without_task_it_sets_up_and_prints_the_requirement() {
             .unwrap()
             .ends_with(HIDING)
     );
+}
+
+#[test]
+fn repair_needs_taskwarrior_here() {
+    let d = tempfile::tempdir().unwrap();
+    let out = tw(d.path(), &Home::with_taskrc(""), &["--repair"], "");
+    assert_eq!(out.code, 1, "{}", out.all());
+    assert!(out.stderr.contains("Can't run `task`."), "{}", out.all());
+}
+
+/// A `task` 3.6 whose database is `data`, set up for the account `client_id`.
+/// `task sync` runs `sync`.
+#[cfg(unix)]
+fn fake_task_with(home: &Home, data: &Path, client_id: &str, sync: &str) {
+    fake_task(home, "3.6.0", &[]);
+    let script = format!(
+        "#!/bin/sh\ncase \"$*\" in\n  --version) echo 3.6.0 ;;\n  '_get rc.data.location') echo '{}' ;;\n  '_get rc.sync.server.client_id') echo '{client_id}' ;;\n  *' sync') {sync} ;;\n  *) exit 1 ;;\nesac\n",
+        data.display()
+    );
+    std::fs::write(home.home.join("bin/task"), script).unwrap();
+}
+
+/// A device stands in for Taskwarrior: its database is one of TaskChampion's.
+#[cfg(unix)]
+#[test]
+fn repairs_after_a_restore() {
+    let Some(mut srv) = spawn_velvet_server() else {
+        return;
+    };
+    let acct = block_on(Account::new(&srv));
+    let words = acct.key.to_words();
+    let (d, t) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (d, t) = (d.path(), t.path());
+    ok(d, &["add", "one"]);
+    login_ok(d, &srv.url, &acct.email, &[&words], &[]);
+    login_ok(t, &srv.url, &acct.email, &[&words], &[]);
+    let backup = srv.backup();
+    ok(t, &["add", "synced after the backup"]);
+    ok(t, &["sync"]);
+    ok(t, &["add", "never synced"]);
+    let database = t.join("taskchampion.sqlite3");
+    let id = acct.client_id.to_string();
+    let home = Home::with_taskrc("");
+
+    // Set up for another account.
+    fake_task_with(&home, t, &uuid::Uuid::new_v4().to_string(), "exit 1");
+    let out = tw(d, &home, &["--repair"], "");
+    assert_eq!(out.code, 1, "{}", out.all());
+    assert!(
+        out.stderr.contains("isn't set up for this account"),
+        "{}",
+        out.all()
+    );
+
+    // Nothing is wrong yet.
+    fake_task_with(&home, t, &id, "exit 1");
+    let out = tw_ok(d, &home, &["--repair"]);
+    assert!(out.stdout.contains("Nothing to repair."), "{}", out.all());
+    let v = tw_json(d, &home, &["--repair"]);
+    assert_eq!(v, serde_json::json!({ "repaired": false }));
+
+    // `task sync` fails, and its text has the token.
+    srv.restore(&backup);
+    let before = std::fs::read(&database).unwrap();
+    let url = format!("{}/s/{}/v1", srv.url, acct.session.as_str());
+    fake_task_with(&home, t, &id, &format!("echo 'no: {url}' >&2; exit 2"));
+    let out = tw(d, &home, &["--repair"], "");
+    assert_eq!(out.code, 1, "{}", out.all());
+    assert!(
+        out.stderr.contains("Taskwarrior couldn't sync") && out.stderr.contains("/s/<token>/v1"),
+        "{}",
+        out.all()
+    );
+    assert!(!out.all().contains(acct.session.as_str()));
+    assert!(std::fs::read(&database).unwrap() == before);
+
+    // A new device's database is what Taskwarrior gets from the server.
+    let login = format!(
+        "printf '%s\\n' '{}' '{words}' | '{}' --data \"$TASKDATA\" login --server '{}' --email '{}'",
+        velvet_core::test_support::TEST_PASSWORD,
+        assert_cmd::cargo::cargo_bin("velvet").display(),
+        srv.url,
+        acct.email,
+    );
+    fake_task_with(&home, t, &id, &login);
+    let out = tw_ok(d, &home, &["--repair"]);
+    assert!(
+        out.stdout.contains("Taskwarrior syncs again."),
+        "{}",
+        out.all()
+    );
+    let names = std::fs::read_dir(t).unwrap();
+    let names = names.map(|e| e.unwrap().file_name().into_string().unwrap());
+    let kept: Vec<String> = names.filter(|n| n.contains("before-repair")).collect();
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert!(out.stdout.contains(&kept[0]), "{}", out.all());
+    assert!(std::fs::read(t.join(&kept[0])).unwrap() == before);
+    for data in [d, t] {
+        let shown = ok(data, &["show"]);
+        for title in ["one", "synced after the backup", "never synced"] {
+            assert_eq!(shown.matches(title).count(), 1, "{shown}");
+        }
+    }
+    let out = tw_ok(d, &home, &["--repair"]);
+    assert!(out.stdout.contains("Nothing to repair."), "{}", out.all());
+}
+
+#[cfg(unix)]
+#[test]
+fn repair_asks_about_another_accounts_tasks() {
+    let Some(srv) = spawn_velvet_server() else {
+        return;
+    };
+    let (d, acct, _) = cli_device(&srv);
+    let (t, _, _) = cli_device(&srv);
+    let (d, t) = (d.path(), t.path());
+    ok(t, &["add", "theirs"]);
+    ok(t, &["sync"]);
+    let before = ok(t, &["show"]);
+    let home = Home::with_taskrc("");
+    fake_task_with(&home, t, &acct.client_id.to_string(), "exit 1");
+    let out = tw(d, &home, &["--repair"], "");
+    assert_eq!(out.code, 1, "{}", out.all());
+    assert!(
+        out.stderr
+            .contains("None of Taskwarrior's tasks were ever in this account"),
+        "{}",
+        out.all()
+    );
+    assert_eq!(ok(t, &["show"]), before);
+    ok(d, &["sync"]);
+    assert!(!ok(d, &["show"]).contains("theirs"));
 }

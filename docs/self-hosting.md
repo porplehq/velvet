@@ -206,7 +206,7 @@ regularly (a nightly cron job is enough). After a restore:
   with that one;
 - Taskwarrior keeps its tasks, but it can't put back what the server lost. Its
   sync fails, at the latest when it has something to send. Sync a Velvet device
-  first, then [start Taskwarrior over](#taskwarrior-after-a-restore);
+  first, then [repair Taskwarrior](#taskwarrior-after-a-restore);
 - an account created after the backup is gone, and so are sessions that
   signed in after it. Those devices sign in again.
 
@@ -216,23 +216,29 @@ words.
 
 ### Taskwarrior after a restore
 
-This gives Taskwarrior the server's tasks, then adds the ones that only it had
-(it needs [jq](https://jqlang.org)):
+On the computer where Taskwarrior is, with [the CLI](#taskwarrior) signed in to
+your account:
 
 ```sh
-task export > before.json
-mv ~/.task/taskchampion.sqlite3 ~/.task/taskchampion.old.sqlite3
-task sync
-task export > now.json
-jq -s '(.[1] | map(.uuid)) as $there
-  | .[0] | map(select(.uuid | IN($there[]) | not))' before.json now.json > missing.json
-task import missing.json
-task sync
+velvet taskwarrior --repair
 ```
 
-Don't import `before.json` itself: it would replace newer changes from your
-other devices. An edit that Taskwarrior hadn't sent, to a task the server has,
-isn't added: look it up in `before.json` and make it again.
+It syncs Velvet, adds what only Taskwarrior has to your account, and has
+Taskwarrior download everything again. Nothing is lost: of two changes to the
+same thing the later one wins, and deleted tasks stay deleted. If nothing is
+wrong, it says so and changes nothing. If it stops halfway, Taskwarrior still has
+its tasks: run it again.
+
+- Taskwarrior's old database stays beside the new one, as
+  `taskchampion.sqlite3.before-repair-<time>`. Delete it once all is well. To go
+  back to it, rename it to `taskchampion.sqlite3`.
+- Close anything that uses Taskwarrior first.
+- Task numbers change, and `task info` may no longer list a task's older
+  changes. The old database has them.
+- If none of Taskwarrior's tasks were ever in the account, it asks first: they may
+  be another account's.
+- For a Taskwarrior in WSL, use a `velvet` in WSL too: a Windows one can't reach
+  it.
 
 ## Upgrades
 
@@ -502,13 +508,15 @@ settings.
 database no longer matches the account (its next sync fails with `410 Gone`).
 To set it up again:
 
-1. Sync Taskwarrior **before** you replace the key, if you can, so its changes
-   reach the account.
-2. Afterwards, move Taskwarrior's database aside:
-   `mv ~/.task/taskchampion.sqlite3 ~/.task/taskchampion.sqlite3.old`.
-3. Run `velvet taskwarrior` (or **Set up Taskwarrior** in the app).
-4. Run `task sync`. It downloads every task fresh. Changes Taskwarrior had not
-   synced stay only in the `.old` file.
+1. Run `velvet taskwarrior`.
+2. Run [`velvet taskwarrior --repair`](#taskwarrior-after-a-restore). It keeps
+   the changes that Taskwarrior hadn't synced.
+
+Without the CLI: sync Taskwarrior **before** you replace the key, if you can.
+Afterwards move its database aside
+(`mv ~/.task/taskchampion.sqlite3 ~/.task/taskchampion.sqlite3.old`), choose
+**Set up Taskwarrior** in the app, and run `task sync`. Changes that weren't
+synced stay only in the `.old` file.
 
 ## Replace the encryption key
 
@@ -611,8 +619,8 @@ make a link yourself: `admin create-user` and `admin reset-link` print one.
 
 **Taskwarrior stops with an error ending in `410 Gone`.** The server was
 restored from a backup older than Taskwarrior's last sync. Its tasks are still
-on that computer. Velvet's own apps carry on by themselves: see
-[Backups](#backups).
+on that computer: [repair it](#taskwarrior-after-a-restore). Velvet's own apps
+carry on by themselves: see [Backups](#backups).
 
 **"The server doesn't have all your tasks yet."** The server lost the account's
 tasks, and so far only Taskwarrior has synced again. Sync a Velvet device that

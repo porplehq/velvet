@@ -912,6 +912,80 @@ impl<S: Storage> Store<S> {
         })
     }
 
+    /// Whether `cfg`'s account has the version this replica last synced, and
+    /// every record that account ever had.
+    #[cfg(feature = "native")]
+    pub(crate) async fn known_to(&mut self, cfg: &SyncConfig) -> Result<(bool, HashSet<Uuid>)> {
+        let base = self.unsynced_and_base().await?.1;
+        let mut connection = self.connection_for(cfg).await?;
+        let history = restore::fetch(connection.start_reading().as_mut()).await?;
+        self.connection = Some(connection);
+        Ok((history.has(base), history.created()))
+    }
+
+    /// For Taskwarrior's replica, which has no journal but keeps the synced
+    /// operations: notes when each property was changed. Only where the last of
+    /// them set what the record had at the last sync.
+    #[cfg(feature = "native")]
+    pub(crate) async fn note_stored_times(&mut self) -> Result<()> {
+        let (unsynced, base) = self.unsynced_and_base().await?;
+        let mut unsent: HashMap<Uuid, usize> = HashMap::new();
+        let mut synced: HashMap<Uuid, restore::TaskMap> =
+            self.export_all().await?.into_iter().collect();
+        for op in unsynced.iter().rev() {
+            if let Some(uuid) = op.get_uuid() {
+                *unsent.entry(uuid).or_default() += 1;
+            }
+            if let Operation::Update {
+                uuid,
+                property,
+                old_value,
+                ..
+            } = op
+                && let Some(map) = synced.get_mut(uuid)
+            {
+                match old_value {
+                    Some(v) => map.insert(property.clone(), v.clone()),
+                    None => map.remove(property),
+                };
+            }
+        }
+        let mut times = Vec::new();
+        for (uuid, map) in synced {
+            let mut ops = self.replica.get_task_operations(uuid).await?;
+            ops.truncate(
+                ops.len()
+                    .saturating_sub(unsent.get(&uuid).copied().unwrap_or(0)),
+            );
+            let mut last = HashMap::new();
+            for op in ops {
+                match op {
+                    Operation::Update {
+                        property,
+                        value,
+                        timestamp,
+                        ..
+                    } => {
+                        last.insert(property, (value, timestamp));
+                    }
+                    Operation::Delete { .. } => last.clear(),
+                    _ => {}
+                }
+            }
+            last.retain(|property, (value, _)| map.get(property) == value.as_ref());
+            times.extend(
+                last.into_iter()
+                    .map(|(property, (_, at))| (uuid, property, at)),
+            );
+        }
+        let did = times
+            .iter()
+            .map(|(uuid, p, at)| journal::Did::Set(*uuid, p, *at));
+        let entry = journal::Entry::new(self.account(), base, Vec::new(), did);
+        self.journal_new().push(entry);
+        Ok(())
+    }
+
     /// Notes the syncs of this replica at `slot` from now on.
     pub(crate) async fn keep_journal(&mut self, slot: journal::Slot) {
         self.journal = slot;

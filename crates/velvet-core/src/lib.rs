@@ -17,6 +17,8 @@ pub mod order;
 pub mod pairing;
 pub mod record;
 pub mod reminders;
+#[cfg(feature = "native")]
+pub mod repair;
 pub mod repeat;
 pub(crate) mod restore;
 pub mod rotation;

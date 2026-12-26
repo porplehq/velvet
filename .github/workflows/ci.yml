@@ -480,6 +480,7 @@ jobs:
           cargo build -p velvet-cli --locked
           VELVET_CHECK_PASSWORD="$(openssl rand -hex 16)" \
             tool/taskwarrior/roundtrip.sh velvet-server:ci
+          tool/taskwarrior/repair.sh velvet-server:ci
       - name: Export the Taskwarrior images (main only)
         if: github.ref == 'refs/heads/main' && steps.tw-cache.outputs.cache-hit != 'true'
         run: |
