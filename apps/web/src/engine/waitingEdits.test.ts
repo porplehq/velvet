@@ -41,6 +41,22 @@ function setup(kv = memoryKv(), fail: (what: string) => string | null = () => nu
 }
 
 describe("waiting edits", () => {
+  it("runs what another engine left, but not while its own wait", async () => {
+    const s = setup();
+    await s.kv.put("waitingEdits", [{ command: complete("x") }]);
+    await s.edits.takeOver();
+    expect(s.ran).toEqual([JSON.stringify(complete("x"))]);
+    expect(s.kv.data.has("waitingEdits")).toBe(false);
+
+    s.hold();
+    const own = s.edits.run(complete("y"));
+    await flush();
+    await s.edits.takeOver();
+    expect(s.ran).toHaveLength(2);
+    s.release();
+    await own;
+  });
+
   it("stores nothing while the engine is free", async () => {
     const s = setup();
     const put = vi.spyOn(s.kv, "put");

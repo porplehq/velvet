@@ -46,7 +46,7 @@ export function createWaitingEdits(d: EditDeps) {
     void save();
   };
 
-  return {
+  const edits = {
     async run(command: Command, taskId?: string): Promise<unknown> {
       const turn = order.then(async () => {
         const edit: WaitingEdit = { command, ...(taskId !== undefined && { taskId }) };
@@ -84,5 +84,11 @@ export function createWaitingEdits(d: EditDeps) {
       }
       await saves;
     },
+
+    /** Runs what another engine left when it ended. Not while edits of this one wait: they are what is stored then. */
+    async takeOver(): Promise<void> {
+      if (waiting.length === 0) await edits.replay();
+    },
   };
+  return edits;
 }

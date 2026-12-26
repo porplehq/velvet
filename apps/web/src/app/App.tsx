@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, CssBaseline, ThemeProvider, useMediaQuery } from "@mui/material";
+import { Alert, Box, Button, CssBaseline, ThemeProvider, useMediaQuery } from "@mui/material";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import type { EngineClient } from "../engine/client";
@@ -25,6 +25,7 @@ import { SnackProvider, useHideUndo, useSnack } from "../tasks/Snackbar";
 import { Board } from "./Board";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
+import { useUpdated } from "./updated";
 import { useRoute } from "./routes";
 import { type HashRoute, useHashRoute } from "./hashRoute";
 
@@ -120,6 +121,7 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
   const snack = useSnack();
   const hideUndo = useHideUndo();
   useChangesAddedNotice();
+  const updated = useUpdated();
   // The moment the create-task dialog was opened (its date and time defaults come from it); null when closed.
   const [createOpenedAt, setCreateOpenedAt] = useState<Date | null>(null);
   const [creatingList, setCreatingList] = useState(false);
@@ -143,6 +145,18 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
       <GlobalShortcuts onCreate={openCreate} onNewList={() => setCreatingList(true)} onShortcuts={() => setShortcuts(true)} />
       <TopBar route={route} lists={lists ?? []} onMenu={onMenu} onShortcuts={() => setShortcuts(true)} onSettings={() => setSettings(true)} versionsDiffer={serverVersion !== null && serverVersion !== __VELVET_VERSION__} />
       {failure && <Alert severity="error">{failure.message}</Alert>}
+      {updated && (
+        <Alert
+          severity="info"
+          action={
+            <Button color="inherit" size="small" onClick={() => location.reload()}>
+              Reload
+            </Button>
+          }
+        >
+          Velvet was updated.
+        </Alert>
+      )}
       <Reminders />
       <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
         {sidebarOpen && <Sidebar lists={lists} onCreate={openCreate} onNewList={() => setCreatingList(true)} onEditTags={() => setEditingTags(true)} />}

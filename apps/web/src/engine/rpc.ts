@@ -195,6 +195,8 @@ export type Request = { id: number } & (
    */
   | { op: "setUpTaskwarrior"; password: string }
   | { op: "poke"; reason: "focus" | "edit" }
+  /** Another version of the app, with an engine of its own, may have changed the tasks and is gone. */
+  | { op: "reread" }
   /** Test-only (reached through the `?test=1` hook): shifts the worker's notion of now; null restores the real clock. */
   | { op: "testNow"; ms: number | null }
   /** Test-only (e2e builds): runs the worker's 60 s timer callback once, now (page.clock cannot reach worker timers). */

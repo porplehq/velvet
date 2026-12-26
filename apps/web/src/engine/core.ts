@@ -496,11 +496,26 @@ export function createEngineHost(): { attach(port: PortLike): (msg: ToWorker) =>
     );
   }
 
+  // ---- after another version of the app had an engine of its own (see app/updated.ts) ----
+
+  let rereading: Promise<void> | null = null;
+
+  /**
+   * Runs the edits that engine left waiting, and reads the stored tasks again. The core reads them again for a new time
+   * zone only, so it gets another and at once this one: nothing it is asked runs in between.
+   */
+  async function reread(): Promise<void> {
+    await edits.takeOver();
+    const tz = zone?.current() ?? currentTz();
+    await Promise.all([velvet.setTz(tz === "UTC" ? "Asia/Tokyo" : "UTC"), velvet.setTz(tz)]);
+  }
+
   // ---- requests ----
 
   async function handle(req: Request): Promise<unknown> {
     // The machine's zone can change while the worker lives: tell the engine before answering.
     await syncZone();
+    while (rereading !== null) await rereading.catch(() => undefined); // no view of the other time zone
     const today = () => todayIn(currentTz(), now());
     switch (req.op) {
       case "exec": {
@@ -743,6 +758,12 @@ export function createEngineHost(): { attach(port: PortLike): (msg: ToWorker) =>
         setSyncState({ status: "idle", lastSyncedMs: Date.now(), ...(applied > 0 && { applied }), ...(leftOut > 0 && { leftOut }) });
         return { applied, leftOut };
       }
+      case "reread":
+        // Behind a sync it would hold up every request until the network answers.
+        while (joining || inflight !== null) await new Promise((r) => setTimeout(r, 500));
+        rereading ??= reread().finally(() => (rereading = null));
+        await rereading;
+        return null;
       case "poke":
         if (req.reason === "focus") backgroundSync();
         else scheduleEditSync();
