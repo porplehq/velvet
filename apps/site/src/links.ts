@@ -4,6 +4,7 @@ export const porple = "https://porple.software";
 const repo = "https://github.com/porplehq/velvet";
 
 export const links = {
+  app: "https://velvettasks.app",
   github: repo,
   docs: `${repo}#readme`,
   selfHost: `${repo}/blob/main/docs/self-hosting.md`,

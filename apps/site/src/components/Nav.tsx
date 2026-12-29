@@ -35,6 +35,9 @@ export function Nav() {
           <Button href={links.docs} color="inherit" sx={{ display: { xs: "none", sm: "inline-flex" } }}>
             Docs
           </Button>
+          <Button href={links.app} color="inherit">
+            Sign in
+          </Button>
           <Tooltip title="GitHub">
             <IconButton href={links.github} aria-label="Velvet on GitHub" color="inherit">
               <GitHub />
