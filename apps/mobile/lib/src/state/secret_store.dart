@@ -13,10 +13,18 @@ abstract class SecretBackend {
   Future<void> delete(String name);
 }
 
-/// The platform's secure storage (the Android Keystore).
+/// The platform's secure storage (the Android Keystore, the iOS Keychain).
+/// On iOS it can be read by a background sync while the phone is locked, and
+/// never leaves the phone in a backup.
 class SecureSecretBackend implements SecretBackend {
   final FlutterSecureStorage _storage;
-  const SecureSecretBackend([this._storage = const FlutterSecureStorage()]);
+  const SecureSecretBackend([
+    this._storage = const FlutterSecureStorage(
+      iOptions: IOSOptions(
+        accessibility: KeychainAccessibility.first_unlock_this_device,
+      ),
+    ),
+  ]);
 
   @override
   Future<String?> read(String name) => _storage.read(key: name);

@@ -8,8 +8,9 @@ const velvetCommit = String.fromEnvironment('VELVET_COMMIT', defaultValue: 'dev'
 String shortCommit([String commit = velvetCommit]) =>
     commit.length > 7 ? commit.substring(0, 7) : commit;
 
-/// What the Android side knows about the app and other installed apps, over
-/// the `app.velvettasks/platform` channel. Tests replace it.
+/// What the platform's side knows about the app and (Android only) other
+/// installed apps, over the `app.velvettasks/platform` channel. Tests replace
+/// it.
 class PlatformInfo {
   const PlatformInfo();
 

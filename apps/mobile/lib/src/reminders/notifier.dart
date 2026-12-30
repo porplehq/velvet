@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -32,6 +33,40 @@ CommandDto completeCommand(String payload) {
 const _channelTimed = 'timed';
 const _channelDue = 'due';
 const _channelNag = 'nag';
+
+/// The iOS category that has the two actions.
+const _iosCategory = 'reminder';
+
+bool get _ios => defaultTargetPlatform == TargetPlatform.iOS;
+
+/// Asks for no permission (see [Permissions]). Both actions open the app.
+DarwinInitializationSettings _iosSettings() => DarwinInitializationSettings(
+  requestAlertPermission: false,
+  requestSoundPermission: false,
+  requestBadgePermission: false,
+  notificationCategories: [
+    DarwinNotificationCategory(
+      _iosCategory,
+      actions: [
+        for (final (id, title) in const [
+          (actionComplete, 'Mark completed'),
+          (actionReschedule, 'Reschedule'),
+        ])
+          DarwinNotificationAction.plain(
+            id,
+            title,
+            options: {DarwinNotificationActionOption.foreground},
+          ),
+      ],
+    ),
+  ],
+);
+
+NotificationDetails _onBoth(AndroidNotificationDetails android) =>
+    NotificationDetails(
+      android: android,
+      iOS: const DarwinNotificationDetails(categoryIdentifier: _iosCategory),
+    );
 
 /// The OS notifications the scheduler drives. [LocalNotifier] is the real one;
 /// tests use a fake.
@@ -139,7 +174,7 @@ AndroidNotificationDetails _reminderDetails(
 /// The notification id of a task that keeps reminding: one per task.
 int nagId(String taskId) => notificationId('nag:$taskId');
 
-/// flutter_local_notifications on Android.
+/// flutter_local_notifications on Android and iOS.
 class LocalNotifier implements Notifier {
   LocalNotifier(this.plugin);
 
@@ -154,8 +189,9 @@ class LocalNotifier implements Notifier {
   }) async {
     try {
       await plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('ic_stat_velvet'),
+        settings: InitializationSettings(
+          android: const AndroidInitializationSettings('ic_stat_velvet'),
+          iOS: _iosSettings(),
         ),
         onDidReceiveNotificationResponse: onResponse,
         onDidReceiveBackgroundNotificationResponse: onBackground,
@@ -185,7 +221,7 @@ class LocalNotifier implements Notifier {
       id: id,
       title: title,
       body: body,
-      notificationDetails: NotificationDetails(android: _details(allDay)),
+      notificationDetails: _onBoth(_details(allDay)),
       payload: payload,
     );
   }
@@ -206,12 +242,29 @@ class LocalNotifier implements Notifier {
       title: title,
       body: body,
       scheduledDate: tz.TZDateTime.from(atUtc, tz.UTC),
-      notificationDetails: NotificationDetails(android: _details(allDay)),
+      notificationDetails: _onBoth(_details(allDay)),
       androidScheduleMode: exact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
       payload: payload,
     );
+  }
+
+  /// iOS can only repeat from now on, and has no replan to stop it: it gets the
+  /// next one alone.
+  Future<void> _nextOnly(
+    int id,
+    String title,
+    String payload,
+    DateTime startUtc,
+    int everyMinutes,
+  ) {
+    final late = clock.now().difference(startUtc);
+    final every = Duration(minutes: everyMinutes);
+    final next = late.isNegative
+        ? startUtc
+        : startUtc.add(every * (late.inMinutes ~/ everyMinutes + 1));
+    return schedule(id, title, null, payload, next, exact: true, allDay: false);
   }
 
   @override
@@ -223,6 +276,7 @@ class LocalNotifier implements Notifier {
     int everyMinutes, {
     required bool exact,
   }) async {
+    if (_ios) return _nextOnly(id, title, payload, startUtc, everyMinutes);
     await _ready();
     // The plugin counts from "now", which it reads from package:clock. Not a
     // documented use: notifier_test pins it for the next upgrade.
@@ -242,7 +296,9 @@ class LocalNotifier implements Notifier {
   }
 
   @override
-  Future<void> replanAt(DateTime? atUtc) => VelvetAndroid.replanAt(atUtc);
+  Future<void> replanAt(DateTime? atUtc) async {
+    if (!_ios) await VelvetAndroid.replanAt(atUtc);
+  }
 
   @override
   Future<void> cancelAll() async {
@@ -272,5 +328,6 @@ class LocalNotifier implements Notifier {
   }
 
   @override
-  Future<bool> canExact() => Permission.scheduleExactAlarm.isGranted;
+  Future<bool> canExact() async =>
+      _ios || await Permission.scheduleExactAlarm.isGranted;
 }

@@ -88,7 +88,9 @@ class BackgroundContext {
       settings,
       notifier,
       const Clock(),
-      widgets: HomeWidgets(engine, settings, const Clock(), support),
+      widgets: Platform.isAndroid
+          ? HomeWidgets(engine, settings, const Clock(), support)
+          : null,
     );
     return BackgroundContext(engine, settings, secrets, scheduler);
   }
@@ -400,7 +402,8 @@ void callbackDispatcher() {
 bool backgroundNeedsNetwork(DeviceMode mode) => mode == DeviceMode.synced;
 
 /// Registers the periodic run: every 15 minutes (the Android minimum), in
-/// both modes. With a network only when synced (local mode makes no request,
+/// both modes; iOS runs it when it likes (AppDelegate.swift registers it).
+/// With a network only when synced (local mode makes no request,
 /// and a replan must not wait for one). Kept if already registered, unless
 /// [replace] (the mode changed).
 Future<void> registerBackgroundSync(

@@ -25,6 +25,13 @@ const _lookAhead = Duration(days: 7);
 /// alarms per app).
 const maxScheduled = 400;
 
+/// iOS holds 64 per app and drops the rest without a word.
+const maxScheduledIos = 60;
+
+int get _scheduleLimit => defaultTargetPlatform == TargetPlatform.iOS
+    ? maxScheduledIos
+    : maxScheduled;
+
 /// The web's wording for a reminder that fires after its time.
 String lateTitle(String title) => 'Late: $title';
 
@@ -248,7 +255,7 @@ class ReminderScheduler {
     });
     await _notifier.cancelAll();
     final exact = await _notifier.canExact();
-    final nags = set.nags.take(maxScheduled).toList();
+    final nags = set.nags.take(_scheduleLimit).toList();
     for (final n in nags) {
       if (!_ringsAgain(n, nowMs)) continue;
       await _notifier.repeat(
@@ -275,7 +282,7 @@ class ReminderScheduler {
     } on Object catch (e) {
       debugPrint('arming the next replan failed: ${e.runtimeType}');
     }
-    final timers = plan.timers.take(maxScheduled - nags.length).toList();
+    final timers = plan.timers.take(_scheduleLimit - nags.length).toList();
     final nowArmed = <String, int>{};
     for (final t in timers) {
       final r = t.reminder;

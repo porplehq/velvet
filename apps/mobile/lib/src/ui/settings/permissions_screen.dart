@@ -91,18 +91,20 @@ class _PermissionsScreenState extends State<PermissionsScreen>
             s?.notifications,
             p?.grantNotifications,
           ),
-          row(
-            'Alarms & reminders',
-            'Lets reminders arrive at the exact time.',
-            s?.exactAlarms,
-            p?.grantExact,
-          ),
-          row(
-            'Battery',
-            'Lets reminders and sync run on schedule.',
-            s?.batteryExempt,
-            p?.grantBattery,
-          ),
+          if (androidPermissions) ...[
+            row(
+              'Alarms & reminders',
+              'Lets reminders arrive at the exact time.',
+              s?.exactAlarms,
+              p?.grantExact,
+            ),
+            row(
+              'Battery',
+              'Lets reminders and sync run on schedule.',
+              s?.batteryExempt,
+              p?.grantBattery,
+            ),
+          ],
         ],
       ),
     );

@@ -8,6 +8,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../account/account_service.dart';
 import '../../account/signin.dart' show changesReport;
 import '../../platform/platform_info.dart';
+import '../../reminders/permissions.dart' show androidPermissions;
 import '../../rust/api/types.dart';
 import '../../state/settings.dart';
 import '../../state/sync_controller.dart';
@@ -231,7 +232,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 16),
               SettingsTile(
                 title: 'Permissions',
-                subtitle: 'Notifications and alarms',
+                subtitle: androidPermissions
+                    ? 'Notifications and alarms'
+                    : 'Notifications',
                 onTap: scope.hooks.onOpenPermissions,
               ),
               const SizedBox(height: 16),
@@ -456,6 +459,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       title: 'Source code',
       subtitle: sourceUrl.toString(),
       onTap: () => _open(scope, sourceUrl),
+    ),
+    // Apple wants it in the app too (App Review guideline 5.1.1(i)).
+    SettingsTile(
+      icon: Icons.privacy_tip_outlined,
+      title: 'Privacy policy',
+      onTap: () =>
+          _open(scope, Uri.parse('https://get.velvettasks.app/privacy')),
     ),
     SettingsTile(
       icon: Icons.description_outlined,

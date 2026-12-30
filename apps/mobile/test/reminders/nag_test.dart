@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -232,5 +233,14 @@ void main() {
     await make().replan();
     expect(notifier.repeating, hasLength(5));
     expect(notifier.pending, hasLength(maxScheduled - 5));
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await make().replan();
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+    expect(notifier.pending, hasLength(maxScheduledIos - 5));
+    expect(notifier.pending.first.title, 't');
   });
 }

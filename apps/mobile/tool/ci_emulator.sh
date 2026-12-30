@@ -58,9 +58,10 @@ selftest() {
   for sc in $(sed -n '/^  sync)$/,/^    ;;$/s/^ *for sc in \(.*\); do$/\1/p' "$(dirname "$0")/e2e.sh"); do
     grep -qx "$sc" <<< "$want" || { echo "self-test: $sc of e2e.sh never runs in CI" >&2; bad=1; }
   done
-  # `integration` runs smoke_test.dart only, so any other test file has to be one that e2e.sh or the perf job runs.
+  # `integration` runs smoke_test.dart only, so any other test file has to be one that e2e.sh or the perf job runs (ci_ios.sh
+  # runs ios_test.dart).
   for sc in "$(dirname "$0")"/../integration_test/*_test.dart; do
-    [ "${sc##*/}" = smoke_test.dart ] || grep -qE "skipHostDriven\('|VELVET_PERF" "$sc" ||
+    [[ "${sc##*/}" = @(smoke|ios)_test.dart ]] || grep -qE "skipHostDriven\('|VELVET_PERF" "$sc" ||
       { echo "self-test: ${sc##*/} never runs in CI" >&2; bad=1; }
   done
   [ "$bad" = 0 ] || exit 1

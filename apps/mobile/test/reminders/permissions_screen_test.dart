@@ -55,4 +55,28 @@ void main() {
     expect(find.text('Allow'), findsOneWidget);
     expect(find.textContaining('Allowed. Shows your reminders'), findsOne);
   });
+
+  testWidgets(
+    'ios_has_the_notifications_row_alone',
+    (tester) async {
+      final engine = FakeEngineApi()
+        ..listsResult = [summary('My Tasks')]
+        ..views[const ListKeyDto.myTasks()] = view(summary('My Tasks'));
+      SharedPreferences.setMockInitialValues({});
+      final settings = await AppSettings.load();
+      final key = GlobalKey<NavigatorState>();
+      await pumpVelvet(
+        tester,
+        engine,
+        navigatorKey: key,
+        permissions: Permissions(settings, FakePermissionPlatform()),
+      );
+      GoRouter.of(key.currentContext!).push('/settings/permissions');
+      await tester.pumpAndSettle();
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.text('Battery'), findsNothing);
+      expect(find.text('Alarms & reminders'), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 }

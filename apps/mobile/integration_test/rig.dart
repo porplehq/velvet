@@ -10,11 +10,11 @@ import 'package:velvet/src/account/signin.dart';
 import 'package:velvet/src/core/engine.dart';
 import 'package:velvet/src/rust/api/types.dart';
 import 'package:velvet/src/state/clock.dart';
+import 'package:velvet/src/state/device_tz.dart';
 import 'package:velvet/src/state/secret_store.dart';
 import 'package:velvet/src/state/settings.dart';
 import 'package:velvet/src/state/sync_controller.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
-import 'package:timezone/timezone.dart' as tz;
 
 import 'support.dart';
 
@@ -157,8 +157,10 @@ Future<Rig> bootRig() async {
   tzdata.initializeTimeZones();
   final support = await getApplicationSupportDirectory();
   final dir = Directory('${support.path}/velvet')..createSync(recursive: true);
-  final zone = (await FlutterTimezone.getLocalTimezone()).identifier;
-  tz.setLocalLocation(tz.getLocation(zone));
+  // As the app: a CI Mac's "GMT" isn't in the zone database.
+  final zone = usableZone(
+    (await FlutterTimezone.getLocalTimezone()).identifier,
+  );
   final engine = RustEngineApi();
   await engine.open(dir.path, zone);
   final settings = await AppSettings.load();

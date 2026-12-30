@@ -1,6 +1,6 @@
-# Velvet (Android)
+# Velvet (Android, iOS)
 
-Flutter app for Velvet. Data is stored locally and can sync with a Velvet server.
+Flutter app for Velvet. Android is the released one; iOS is a beta. Data is stored locally and can sync with a Velvet server.
 
 ## Sync
 
@@ -115,6 +115,30 @@ Store `release.jks` and its passwords in a password manager. If you lose it,
 updates signed with a new key cannot install over the existing app. You would
 have to uninstall first, which deletes local data. Synced data comes back by
 joining again.
+
+## iOS
+
+There is no Mac needed: CI builds it, when started by hand.
+
+- `gh workflow run ci.yml -f run=ios --ref <branch>`: the integration tests on a
+  simulator (`tool/ci_ios.sh`), pictures of the main screens (artifact
+  `ios-screens`) and an unsigned release build.
+- `gh workflow run ci.yml -f run=testflight`: a signed build, uploaded to App
+  Store Connect for TestFlight. The version comes from `pubspec.yaml`, the build
+  number is the CI run's.
+
+`run=testflight` needs four repository secrets and fails without them:
+
+| Secret | Value |
+|---|---|
+| `APPLE_TEAM_ID` | the team ID of the developer account |
+| `APPSTORE_ISSUER_ID` | the issuer ID, above the list of team keys in App Store Connect |
+| `APPSTORE_KEY_ID` | the ID of a team key with the Admin role, which Xcode needs to sign |
+| `APPSTORE_PRIVATE_KEY` | the text of its `.p8` file |
+
+What differs from Android: no widgets, instant sync or wallpaper colors; the
+background sync runs when iOS likes; "Keep reminding" reminds once more, then
+again after the app was opened.
 
 ## Dev tooling
 

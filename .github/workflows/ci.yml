@@ -1,7 +1,8 @@
 name: CI
 
-# The repo is public, so standard runners are free. The ios job runs only when
-# started by hand (workflow_dispatch); iOS work is deferred.
+# The repo is public, so standard runners are free, macOS ones too. The two iOS
+# jobs run only when started by hand: Actions → CI → Run workflow, or
+# `gh workflow run ci.yml -f run=ios`.
 on:
   # No path filter here: `ci-ok` is a required check, so it must report on
   # every pull request. Each runs only the jobs that its changes need
@@ -17,6 +18,15 @@ on:
     tags: ["v*.*.*"]
     paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
+    inputs:
+      run:
+        description: What to run
+        type: choice
+        default: everything
+        options:
+          - everything # but not testflight
+          - ios
+          - testflight # builds, signs and uploads the iOS app
 
 # A new push to a PR branch cancels that branch's older run. Runs on main and
 # on tags always finish, so every merge and every release gets a result.
@@ -32,8 +42,9 @@ jobs:
   # to main and manual runs need all of them. Also the quick checks that every
   # pull request gets.
   changes:
-    # Tags only publish the images; main already tested the commit.
-    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    # Tags only publish the images; main already tested the commit. The jobs
+    # below skip along with this one.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') && (inputs.run || 'everything') == 'everything' }}
     runs-on: ubuntu-latest
     outputs:
       core: ${{ steps.rules.outputs.core }}
@@ -944,7 +955,7 @@ jobs:
   # `needs`, and to tool/ci_ok.sh when the rules may skip it.
   ci-ok:
     needs: [changes, workflow-lint, core, web, web-build, web-e2e, web-image, server-image, mobile, android-emulator, site]
-    if: ${{ always() && !startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ always() && !startsWith(github.ref, 'refs/tags/') && (inputs.run || 'everything') == 'everything' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -953,27 +964,14 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: tool/ci_ok.sh <<< "$NEEDS"
 
+  # The iOS app: the integration tests on a simulator, and an unsigned release.
   ios:
-    # Manual only (Actions → CI → Run workflow): macOS minutes cost 10×, and
-    # an integration test still times out here (to fix once there is a Mac).
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.run != 'testflight'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Rust toolchain and iOS targets
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-          rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
-      - uses: Swatinem/rust-cache@v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version-file: apps/mobile/.fvmrc
-          channel: stable
-          cache: true
+      - uses: ./.github/actions/ios-setup
       - name: Build and start velvet-server
         run: |
           cargo build -p velvet-server
@@ -983,7 +981,10 @@ jobs:
             nohup target/debug/velvet-server > "$RUNNER_TEMP/velvet-server.log" 2>&1 &
           for _ in $(seq 30); do curl -s http://127.0.0.1:8080/ | grep -q '^Velvet server v' && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/velvet-server.log"; exit 1
-      - run: flutter pub get
+      # Before the tests: `flutter test` gives a test 12 minutes to build and
+      # start, and the first build (Rust, all plugins) takes most of that.
+      - name: Build the debug app
+        run: flutter build ios --simulator --debug
         working-directory: apps/mobile
       - name: Boot an iOS simulator
         run: |
@@ -999,13 +1000,83 @@ jobs:
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
-      # Android-only tests (reminders, background) skip on iOS.
       - name: Integration tests on the simulator
-        run: flutter test integration_test -d "$UDID" --dart-define=SYNC_URL=http://127.0.0.1:8080
+        run: bash tool/ci_ios.sh "$UDID" "$RUNNER_TEMP/screens"
         working-directory: apps/mobile
-      - name: Build iOS release (no codesign)
-        run: flutter build ios --release --no-codesign
+        timeout-minutes: 25
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
+      # As ios-testflight builds it.
+      - name: Build the release archive (unsigned)
+        run: flutter build ipa --release --no-codesign
         working-directory: apps/mobile
       - name: Server log
         if: always()
         run: cat "$RUNNER_TEMP/velvet-server.log" || true
+
+  # Uploads a signed build to App Store Connect, for TestFlight. The secrets are
+  # described in apps/mobile/README.md; without them the job fails at once.
+  ios-testflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.run == 'testflight'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+      APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - name: Check the secrets
+        env:
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+        run: |
+          for v in APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPLE_TEAM_ID APPSTORE_PRIVATE_KEY; do
+            if [ -z "${!v}" ]; then
+              echo "::error::repository secret missing: $v (see iOS in apps/mobile/README.md)"
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-setup
+      # App Store Connect takes each build number once; the run number only grows.
+      - name: Build the release archive (unsigned)
+        run: flutter build ipa --release --no-codesign --build-number=${{ github.run_number }} --dart-define=VELVET_COMMIT=${{ github.sha }}
+        working-directory: apps/mobile
+      # Xcode makes the certificate (kept by Apple) and the profile by itself.
+      - name: Sign
+        env:
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$APPSTORE_PRIVATE_KEY" > "$RUNNER_TEMP/keys/AuthKey_$APPSTORE_KEY_ID.p8"
+          plutil -create xml1 "$RUNNER_TEMP/export.plist"
+          plutil -insert method -string app-store-connect "$RUNNER_TEMP/export.plist"
+          plutil -insert signingStyle -string automatic "$RUNNER_TEMP/export.plist"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$RUNNER_TEMP/export.plist"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$RUNNER_TEMP/export.plist"
+          xcodebuild -exportArchive \
+            -archivePath apps/mobile/build/ios/archive/Runner.xcarchive \
+            -exportPath "$RUNNER_TEMP/ipa" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$APPSTORE_KEY_ID.p8" \
+            -authenticationKeyID "$APPSTORE_KEY_ID" \
+            -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID"
+      # The Keychain (the session, the encryption key) needs this entitlement,
+      # and the archive had no signature to take it from.
+      - name: Check the signature
+        run: |
+          unzip -q "$RUNNER_TEMP"/ipa/*.ipa -d "$RUNNER_TEMP/unpacked"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP"/unpacked/Payload/*.app > "$RUNNER_TEMP/entitlements.plist"
+          grep -q '\.app\.velvettasks</string>' "$RUNNER_TEMP/entitlements.plist" ||
+            { echo "::error::the signed app has no application-identifier"; exit 1; }
+      - name: Upload
+        env:
+          API_PRIVATE_KEYS_DIR: ${{ runner.temp }}/keys
+        run: xcrun altool --upload-app -f "$RUNNER_TEMP"/ipa/*.ipa --api-key "$APPSTORE_KEY_ID" --api-issuer "$APPSTORE_ISSUER_ID"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

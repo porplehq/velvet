@@ -3,7 +3,11 @@ import 'dart:io';
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart'
-    show LicenseEntryWithLineBreaks, LicenseRegistry;
+    show
+        LicenseEntryWithLineBreaks,
+        LicenseRegistry,
+        TargetPlatform,
+        defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -130,6 +134,19 @@ Future<void> _start(Directory dir, String deviceZone) async {
     await seedForDebug(engine, settings);
   }
   final secrets = SecretStore();
+  // iOS keeps an app's Keychain entries when the app is deleted: a new install
+  // starts without the last one's.
+  if (Platform.isIOS && settings.mode == DeviceMode.welcome) {
+    try {
+      await bounded(
+        'clear old secrets',
+        secrets.clearAll(),
+        const Duration(seconds: 20),
+      );
+    } on Object catch (e) {
+      debugPrint('clearing old secrets failed: ${e.runtimeType}');
+    }
+  }
   // The periodic background run (replan, and sync when synced) is registered
   // in both modes; local mode makes no network request.
   await setUpBackgroundSync(settings);
@@ -162,18 +179,21 @@ Future<void> _start(Directory dir, String deviceZone) async {
   // re-initialise the notification plugin's tap handler). The background
   // entry's isolate uses runPushSync instead.
   late final ReminderScheduler reminders;
-  final push = PushService(
-    engine: engine,
-    settings: settings,
-    secrets: secrets,
-    platform: const PlatformInfo(),
-    onForegroundPush: () => sync.syncNow(reason: 'push'),
-    onBackgroundPush: () async {
-      await sync.syncNow(reason: 'push');
-      debugPrint('push: background sync ${sync.status.name}');
-      await reminders.replan();
-    },
-  )..foreground = true;
+  // Android only: iOS has no UnifiedPush.
+  final push = !Platform.isAndroid
+      ? null
+      : (PushService(
+          engine: engine,
+          settings: settings,
+          secrets: secrets,
+          platform: const PlatformInfo(),
+          onForegroundPush: () => sync.syncNow(reason: 'push'),
+          onBackgroundPush: () async {
+            await sync.syncNow(reason: 'push');
+            debugPrint('push: background sync ${sync.status.name}');
+            await reminders.replan();
+          },
+        )..foreground = true);
   final accounts = AccountService(
     engine: engine,
     settings: settings,
@@ -239,12 +259,14 @@ Future<void> _start(Directory dir, String deviceZone) async {
     notifier,
     clock,
     permissions: permissions,
-    widgets: HomeWidgets(engine, settings, clock, dir.parent),
+    widgets: Platform.isAndroid
+        ? HomeWidgets(engine, settings, clock, dir.parent)
+        : null,
   )..start(synced: sync.synced, zoneChanged: deviceTz.changed);
 
   AppLifecycleListener(
     onResume: () async {
-      push.foreground = true;
+      push?.foreground = true;
       // A background run may have changed the reminder bookkeeping.
       try {
         await settings.reload();
@@ -258,11 +280,11 @@ Future<void> _start(Directory dir, String deviceZone) async {
       }
       views.refresh();
       sync.onResume();
-      unawaited(push.retryIfUnavailable().catchError((_) {}));
+      unawaited(push?.retryIfUnavailable().catchError((_) {}));
       unawaited(reminders.replan().catchError((_) {}));
     },
     onPause: sync.onPause,
-    onInactive: () => push.foreground = false,
+    onInactive: () => push?.foreground = false,
   );
   // A tap on a home screen widget, whether it started the app or found it open.
   Future<void> openFromWidget() async {
@@ -276,8 +298,10 @@ Future<void> _start(Directory dir, String deviceZone) async {
       (Object e) => debugPrint('widget tap failed: ${e.runtimeType}'),
     ),
   );
-  VelvetAndroid.onOpened(widgetTapped);
-  widgetTapped();
+  if (Platform.isAndroid) {
+    VelvetAndroid.onOpened(widgetTapped);
+    widgetTapped();
+  }
 
   // The app starts in the foreground and gets no resume event for that.
   sync.onResume();
@@ -310,7 +334,7 @@ Future<void> _start(Directory dir, String deviceZone) async {
   // runs again here.
   WidgetsBinding.instance.addPostFrameCallback((_) async {
     // Instant sync, once the session is known; it never holds up anything.
-    unawaited(push.start().catchError((_) {}));
+    unawaited(push?.start().catchError((_) {}));
     try {
       await notifier
           .init(responder.handle, onBackground: reminderBackgroundHandler)
@@ -540,10 +564,17 @@ class _VelvetAppState extends State<VelvetApp> {
     super.dispose();
   }
 
+  Widget _withDynamicColors(
+    Widget Function(ColorScheme? light, ColorScheme? dark) builder,
+  ) => defaultTargetPlatform == TargetPlatform.iOS
+      ? builder(null, null)
+      : DynamicColorBuilder(builder: builder);
+
   @override
   Widget build(BuildContext context) {
-    return DynamicColorBuilder(
-      builder: (light, dark) => ListenableBuilder(
+    // dynamic_color has no iOS side.
+    return _withDynamicColors(
+      (light, dark) => ListenableBuilder(
         listenable: widget.settings,
         builder: (context, _) => MaterialApp.router(
           scaffoldMessengerKey: _messenger,

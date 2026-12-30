@@ -14,7 +14,7 @@ String deviceName(String? model) {
       : String.fromCharCodes(runes.take(deviceNameMax));
 }
 
-/// This device's name, from the model MainActivity reports on the
+/// This device's name, from the model MainActivity (or AppDelegate.swift) reports on the
 /// `app.velvettasks/tz` channel. A failure (no activity, as in a background run)
 /// gives "Velvet on Android".
 Future<String> currentDeviceName([

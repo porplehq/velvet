@@ -53,6 +53,9 @@ void main() {
     await tester.tap(source);
     await tester.pumpAndSettle();
     expect(io.opened, [Uri.parse('https://github.com/porplehq/velvet')]);
+    await tester.tap(find.text('Privacy policy'));
+    await tester.pumpAndSettle();
+    expect(io.opened.last, Uri.parse('https://get.velvettasks.app/privacy'));
 
     final porple = find.text('A Porple Product');
     await tester.scrollUntilVisible(porple, -100);

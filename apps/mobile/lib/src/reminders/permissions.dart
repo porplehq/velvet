@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 
@@ -36,7 +37,10 @@ abstract class PermissionPlatform {
   Future<void> openAppSettings();
 }
 
-/// permission_handler on Android.
+/// iOS asks for notifications only: the other two are Android's.
+bool get androidPermissions => defaultTargetPlatform != TargetPlatform.iOS;
+
+/// permission_handler.
 class PlatformPermissions implements PermissionPlatform {
   const PlatformPermissions();
 
@@ -48,15 +52,17 @@ class PlatformPermissions implements PermissionPlatform {
       (await ph.Permission.notification.request()).isGranted;
 
   @override
-  Future<bool> exactAlarms() => ph.Permission.scheduleExactAlarm.isGranted;
+  Future<bool> exactAlarms() async =>
+      !androidPermissions || await ph.Permission.scheduleExactAlarm.isGranted;
 
   @override
   Future<bool> requestExactAlarms() async =>
       (await ph.Permission.scheduleExactAlarm.request()).isGranted;
 
   @override
-  Future<bool> batteryExempt() =>
-      ph.Permission.ignoreBatteryOptimizations.isGranted;
+  Future<bool> batteryExempt() async =>
+      !androidPermissions ||
+      await ph.Permission.ignoreBatteryOptimizations.isGranted;
 
   @override
   Future<bool> requestBatteryExempt() async =>
