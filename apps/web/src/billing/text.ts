@@ -17,12 +17,11 @@ export const FREE = "Free. No card needed.";
 /** Stripe adds tax to the prices, and shows it before the person pays. */
 export const TAX = "Plus tax, if any.";
 export const WHERE = "Country of residence";
-export const ELSEWHERE = "Another country";
 /** Before a link to {@link SELF_HOST}. */
 export const NOT_THERE = "Unfortunately, Velvet Tasks Sync isn't available in your country yet. We're making sure we comply with all local rules first. In the meantime, you can ";
 export const SELF_HOST = "https://github.com/porplehq/velvet/blob/main/docs/self-hosting.md";
 /** The server sells sync, but only a free link lets new people in. */
-export const COMING_SOON = "Velvet Tasks Sync is coming soon.";
+export const COMING_SOON = "Velvet Tasks Sync is coming soon. If you have a free link, open it to sign up.";
 export const NO_SALES = "This server doesn't sell subscriptions.";
 export const NO_STRIPE = "Couldn't reach Stripe. Try again in a moment.";
 
@@ -34,7 +33,22 @@ export const priceText = (p: Price) => {
 export const dayText = (ms: number, now: number) =>
   new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", ...(ms - now >= FAR_MS && { year: "numeric" }) }).format(ms);
 
-export const countryName = (code: string) => new Intl.DisplayNames("en", { type: "region" }).of(code) ?? code;
+const REGIONS = new Intl.DisplayNames("en", { type: "region" });
+export const countryName = (code: string) => REGIONS.of(code) ?? code;
+
+/** ISO 3166-1's codes, and Kosovo's. `Intl` can't list them. */
+const COUNTRIES = (
+  "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM " +
+  "CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY " +
+  "HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF " +
+  "MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE " +
+  "RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ " +
+  "VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW"
+).split(" ");
+
+/** Every country but those in `sold`, by name. */
+export const otherCountries = (sold: string[]) =>
+  COUNTRIES.filter((c) => !sold.includes(c)).sort((a, b) => countryName(a).localeCompare(countryName(b), "en"));
 
 export function choiceText(plan: Plan, interval: Interval): string {
   const price = `${priceText(plan[interval])} a ${interval}`;

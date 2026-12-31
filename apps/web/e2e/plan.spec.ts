@@ -109,7 +109,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 
 async function liveIn(page: Page, country: string) {
   await page.getByRole("combobox", { name: "Country of residence" }).click();
-  await page.getByRole("option", { name: country }).click();
+  await page.getByRole("option", { name: country, exact: true }).click();
 }
 
 test("from Settings to Stripe's page: the terms, the country, and the agreement", async ({ freshPage: page }) => {
@@ -123,7 +123,13 @@ test("from Settings to Stripe's page: the terms, the country, and the agreement"
   await expect(page.getByRole("heading", { name: "Sync your tasks across devices" })).toBeVisible();
   const pay = button(page, "Continue to payment");
   await expect(pay).toBeDisabled();
-  await liveIn(page, "Another country");
+  await page.getByRole("combobox", { name: "Country of residence" }).click();
+  // Where it is sold first, then the rest by name.
+  await expect(page.getByRole("option")).toHaveCount(250);
+  await expect(page.getByRole("option").first()).toHaveText("United States");
+  await expect(page.getByRole("option").nth(1)).toHaveText("Afghanistan");
+  await page.keyboard.press("Escape");
+  await liveIn(page, "Canada");
   await expect(page.getByText("Unfortunately, Velvet Tasks Sync isn't available in your country yet.")).toBeVisible();
   await expect(page.getByRole("link", { name: "self-host Velvet" })).toHaveAttribute("href", /docs\/self-hosting\.md$/);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
@@ -367,7 +373,7 @@ for (const closed of [false, true])
     await expect(page.getByText("Free. No card needed.")).toBeVisible();
     await page.getByRole("checkbox").check();
     await expect(create).toBeDisabled();
-    await liveIn(page, "Another country");
+    await liveIn(page, "Canada");
     await expect(page.getByRole("link", { name: "self-host Velvet" })).toBeVisible();
     await expect(create).toBeDisabled();
     await liveIn(page, "United States");
@@ -396,7 +402,7 @@ test("someone with an account signs in from a free link", async ({ freshPage: pa
 });
 
 test("before the launch, everyone else reads that it is coming soon", async ({ freshPage: page }) => {
-  const soon = page.getByText("Velvet Tasks Sync is coming soon.");
+  const soon = page.getByText("Velvet Tasks Sync is coming soon. If you have a free link, open it to sign up.");
   await open(page, true);
   await expect(soon).toBeVisible();
   await expect(button(page, "Create account")).toHaveCount(0);
