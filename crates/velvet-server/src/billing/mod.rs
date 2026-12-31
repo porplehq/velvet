@@ -1257,13 +1257,15 @@ async fn wait_link(state: &AppState, req: Request) -> Result<String, ApiError> {
 pub(crate) async fn wait_confirm(State(state): State<Arc<AppState>>, req: Request) -> ApiResult {
     let token = wait_link(&state, req).await?;
     let service = service(&state)?;
+    if let Some((email, country)) = state.db.waiting(&token).await?
+        && sold_in(service, &country)
+    {
+        state.db.forget_waiting(&email, &country).await?;
+        return Err(ApiError::new(StatusCode::CONFLICT, "already_open"));
+    }
     let now = state.now_ms();
     let after = now - state.cfg.limits.unconfirmed.as_millis() as i64;
     match state.db.confirm_waiting(&token, after, now).await? {
-        Some(country) if sold_in(service, &country) => {
-            state.db.remove_waiting(&token).await?;
-            Err(ApiError::new(StatusCode::CONFLICT, "already_open"))
-        }
         Some(country) => Ok(json_response(StatusCode::OK, json!({ "country": country }))),
         None => Err(ApiError::new(StatusCode::BAD_REQUEST, "token_invalid")),
     }

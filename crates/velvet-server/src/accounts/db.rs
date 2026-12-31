@@ -1500,6 +1500,21 @@ impl Db {
         Ok(token)
     }
 
+    /// The address and the country a link is for, confirmed or not.
+    pub async fn waiting(&self, token: &str) -> Result<Option<(String, String)>> {
+        let hash = hash_token(token);
+        self.run(move |conn| {
+            Ok(conn
+                .query_row(
+                    "SELECT email, country FROM waiting WHERE token_hash = ?1",
+                    [hash],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?)
+        })
+        .await
+    }
+
     /// Confirms the entry a link is for and returns its country. It replaces
     /// what the address asked for before. Again: the same answer. An entry
     /// from before `after_ms` can't be confirmed any more.

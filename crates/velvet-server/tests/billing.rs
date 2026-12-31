@@ -849,7 +849,8 @@ async fn when_it_opens_each_waiting_address_gets_one_email_and_is_deleted() {
         db.confirm_waiting(&token, 0, now).await.unwrap().unwrap();
     }
     // Not confirmed yet, so not told.
-    let unproven = db.add_waiting("c@example.com", "DE", now_ms()).await;
+    // (They wait for another country too, which stays.)
+    let unproven = db.add_waiting("b@example.com", "DE", now_ms()).await;
     let unproven = unproven.unwrap();
 
     let run = async |args: &[&str]| admin(b.dir.path(), &b.api, args).await;

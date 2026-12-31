@@ -191,6 +191,7 @@ fn message(code: &str) -> &'static str {
         "token_invalid" => "The link is invalid, used or expired.",
         "body_too_large" => "The request body is too large.",
         "bad_request" => "The request body isn't valid JSON for this call.",
+        "already_open" => "Velvet Tasks Sync is open in your country now.",
         "already_subscribed" => "This account already has a subscription.",
         "code_invalid" => "This link can't be used any more.",
         "no_subscription" => "This account has no subscription.",
