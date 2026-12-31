@@ -28,7 +28,7 @@ services:
 
   # The web app: static files only, no data and no settings.
   web:
-    image: ghcr.io/porplehq/velvet-web:0.17.0
+    image: ghcr.io/porplehq/velvet-web:0.18.0
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
@@ -38,7 +38,7 @@ services:
 
   # velvet-server: accounts and sync. It stores only encrypted task data.
   server:
-    image: ghcr.io/porplehq/velvet-sync:0.17.0
+    image: ghcr.io/porplehq/velvet-sync:0.18.0
     restart: unless-stopped
     environment:
       # The web app's address. Every emailed or printed link opens it.
