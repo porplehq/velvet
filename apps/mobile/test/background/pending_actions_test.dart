@@ -30,6 +30,24 @@ Future<AppSettings> _settings() async {
   return AppSettings.load();
 }
 
+/// Notes its syncs and replans in [did], and does neither.
+class _LoggingContext extends BackgroundContext {
+  _LoggingContext(EngineApi engine, AppSettings settings, this.did)
+    : super(
+        engine,
+        settings,
+        SecretStore(),
+        ReminderScheduler(engine, settings, FakeNotifier(), FakeClock(testNow)),
+      );
+
+  final List<String> did;
+
+  @override
+  Future<void> syncIfSynced() async => did.add('sync');
+  @override
+  Future<void> replan() async => did.add('replan');
+}
+
 void main() {
   test('mark_completed_is_kept_when_the_engine_does_not_open', () async {
     final s = await _settings();
@@ -101,6 +119,49 @@ void main() {
       const CommandDto.completeReminded(id: 'b', fireAt: 5),
     ]);
   });
+
+  test(
+    'a_widget_tap_replans_before_its_sync_which_is_a_run_of_its_own',
+    () async {
+      final s = await _settings();
+      final did = <String>[];
+      final engine = FakeEngineApi();
+      Future<void> tap(Future<void> Function() syncLater) => runWidgetTap(
+        'b|5',
+        open: () async => _LoggingContext(engine, s, did),
+        loadSettings: () async => s,
+        done: (_) async => did.add('done'),
+        syncLater: syncLater,
+      );
+
+      // On this device only: nothing to sync.
+      await tap(() async => did.add('sync later'));
+      expect(did, ['replan', 'done']);
+
+      s.account = const AccountRecord(
+        email: 'a@example.test',
+        clientId: 'uuid-1',
+        keyFormat: 2,
+      );
+      did.clear();
+      await tap(() async => did.add('sync later'));
+      expect(did, ['replan', 'done', 'sync later']);
+
+      // It can't be started: synced here.
+      did.clear();
+      await tap(() async => throw Exception('no plugin'));
+      expect(did, ['replan', 'done', 'sync', 'replan']);
+
+      // "Mark completed" on a notification: the widgets don't wait either.
+      did.clear();
+      await runNotificationAction(
+        _complete('t1'),
+        open: () async => _LoggingContext(engine, s, did),
+        loadSettings: () async => s,
+      );
+      expect(did, ['replan', 'sync', 'replan']);
+    },
+  );
 
   test('pending_actions_replay_once_and_clear', () async {
     final s = await _settings();

@@ -16,6 +16,7 @@ import '../state/clock.dart';
 import '../state/secret_store.dart';
 import '../state/settings.dart';
 import '../state/sync_controller.dart';
+import '../state/tab_id.dart';
 import '../state/views.dart';
 import '../util/date_labels.dart';
 import 'common/run_command.dart';
@@ -153,6 +154,8 @@ class TaskActions {
     // be gone first.
     await WidgetsBinding.instance.endOfFrame;
     if (addTaskSheetOpen || !context.mounted) return;
+    // Under the sheet, the list it adds to.
+    if (!open.pickList) askedTab.value = tabIdOf(open.list);
     await showAddTaskSheet(
       context,
       open.list ?? const ListKeyDto.myTasks(),

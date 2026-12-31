@@ -34,6 +34,9 @@ const replanTaskName = 'velvet.replan';
 /// (`WidgetTaps.kt`).
 const widgetTapTaskName = 'velvet.tap';
 
+/// The unique name of the sync after such a completion.
+const widgetSyncName = 'velvet.tap.sync';
+
 /// Everything a background isolate needs, built without any Flutter UI state:
 /// the settings from SharedPreferences, the secret store, the process-wide
 /// engine (the same directory the app uses; `open` is a no-op if it is
@@ -284,28 +287,48 @@ Future<void> runNotificationAction(
   if (response.actionId != actionComplete) return;
   final payload = response.payload;
   if (payload == null || payload.isEmpty) return;
-  await _complete(payload, open, loadSettings);
+  final c = await _complete(payload, open, loadSettings);
+  if (c != null) await _syncAndReplan(c);
 }
 
 /// One run of the `velvet.tap` task: as "Mark completed", for the occurrence
 /// in [payload]. It may run twice for one tap; the second does nothing. The row
-/// stays marked while the completion is kept for later.
+/// stays marked while the completion is kept for later. The sync is a run of its
+/// own ([syncLater]): the next tap's run waits for this one to end.
 Future<bool> runWidgetTap(
   String? payload, {
   Future<BackgroundContext> Function() open = BackgroundContext.open,
   Future<AppSettings> Function() loadSettings = AppSettings.load,
   Future<void> Function(String key) done = widgetTapDone,
+  Future<void> Function() syncLater = _syncAfterTap,
 }) async {
   if (payload == null || payload.isEmpty) return true;
-  if (await _complete(payload, open, loadSettings)) {
-    await done(payload);
+  final c = await _complete(payload, open, loadSettings);
+  if (c == null) return true;
+  await done(payload);
+  if (c.settings.mode != DeviceMode.synced) return true;
+  try {
+    await syncLater();
+  } on Object catch (e) {
+    debugPrint('sync after a widget tap not started: ${e.runtimeType}');
+    await _syncAndReplan(c);
   }
   return true;
 }
 
-/// Completes, syncs and replans. False when the engine didn't open: the
-/// completion is then kept for the next run.
-Future<bool> _complete(
+/// Syncs once there is a network. After one that is still running: that one may
+/// have sent its changes already.
+Future<void> _syncAfterTap() => Workmanager().registerOneOffTask(
+  widgetSyncName,
+  syncTaskName,
+  constraints: Constraints(networkType: NetworkType.connected),
+  existingWorkPolicy: ExistingWorkPolicy.append,
+);
+
+/// Completes and replans, which updates the widgets too: before any sync, which
+/// can take long. Null when the engine didn't open: the completion is then kept
+/// for the next run.
+Future<BackgroundContext?> _complete(
   String payload,
   Future<BackgroundContext> Function() open,
   Future<AppSettings> Function() loadSettings,
@@ -327,21 +350,26 @@ Future<bool> _complete(
     } on Object catch (e2) {
       debugPrint('Mark completed could not be kept: ${e2.runtimeType}');
     }
-    return false;
+    return null;
   }
   try {
-    // The completion itself always runs; only its sync waits for a push or
-    // worker sync in this isolate to end, so two do not overlap.
     await replayPendingActions(c.engine, c.settings);
     await c.engine.exec(completeCommand(payload));
-    while (!await _exclusive(() => c.syncIfSynced())) {
-      await _syncGuard;
-    }
-    await c.replan();
   } on Object catch (e) {
     debugPrint('Mark completed failed: ${e.runtimeType}');
   }
-  return true;
+  await c.replan();
+  return c;
+}
+
+/// Waits for a push or worker sync in this isolate to end, so two do not
+/// overlap.
+Future<void> _syncAndReplan(BackgroundContext c) async {
+  if (c.settings.mode != DeviceMode.synced) return;
+  while (!await _exclusive(() => c.syncIfSynced())) {
+    await _syncGuard;
+  }
+  await c.replan();
 }
 
 /// Initialises Workmanager and keeps the periodic run registered. It runs in

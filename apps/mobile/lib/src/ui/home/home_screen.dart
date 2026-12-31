@@ -51,7 +51,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (_started) return;
     _started = true;
     final settings = VelvetScope.of(context).settings;
-    _startTab = settings.startList ?? settings.lastList;
+    _startTab = askedTab.value ?? settings.startList ?? settings.lastList;
+    askedTab
+      ..value = null
+      ..addListener(_showAsked);
     // Android stopped the app with the add sheet open.
     if (settings.addDraft != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -59,6 +62,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         showAddTaskSheet(context, const ListKeyDto.myTasks());
       });
     }
+  }
+
+  void _showAsked() {
+    final tab = askedTab.value;
+    if (tab == null) return;
+    askedTab.value = null;
+    setState(() => _startTab = tab);
   }
 
   /// Selects a tab ([_agendaTab], [_starredTab] or a list's key) and
@@ -82,6 +92,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    askedTab.removeListener(_showAsked);
     _pager?.dispose();
     _bar?.dispose();
     super.dispose();
