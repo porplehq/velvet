@@ -71,6 +71,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ImportReportDto dco_decode_box_autoadd_import_report_dto(dynamic raw);
 
   @protected
+  ImportSummaryDto dco_decode_box_autoadd_import_summary_dto(dynamic raw);
+
+  @protected
   JoinModeDto dco_decode_box_autoadd_join_mode_dto(dynamic raw);
 
   @protected
@@ -155,7 +158,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_i_8(dynamic raw);
 
   @protected
+  ImportNoteDto dco_decode_import_note_dto(dynamic raw);
+
+  @protected
+  ImportNoteKindDto dco_decode_import_note_kind_dto(dynamic raw);
+
+  @protected
   ImportReportDto dco_decode_import_report_dto(dynamic raw);
+
+  @protected
+  ImportSourceDto dco_decode_import_source_dto(dynamic raw);
+
+  @protected
+  ImportSummaryDto dco_decode_import_summary_dto(dynamic raw);
 
   @protected
   JoinCheckDto dco_decode_join_check_dto(dynamic raw);
@@ -186,6 +201,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FireNowDto> dco_decode_list_fire_now_dto(dynamic raw);
+
+  @protected
+  List<ImportNoteDto> dco_decode_list_import_note_dto(dynamic raw);
 
   @protected
   ListKeyDto dco_decode_list_key_dto(dynamic raw);
@@ -506,6 +524,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ImportSummaryDto sse_decode_box_autoadd_import_summary_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   JoinModeDto sse_decode_box_autoadd_join_mode_dto(
     SseDeserializer deserializer,
   );
@@ -612,7 +635,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_i_8(SseDeserializer deserializer);
 
   @protected
+  ImportNoteDto sse_decode_import_note_dto(SseDeserializer deserializer);
+
+  @protected
+  ImportNoteKindDto sse_decode_import_note_kind_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ImportReportDto sse_decode_import_report_dto(SseDeserializer deserializer);
+
+  @protected
+  ImportSourceDto sse_decode_import_source_dto(SseDeserializer deserializer);
+
+  @protected
+  ImportSummaryDto sse_decode_import_summary_dto(SseDeserializer deserializer);
 
   @protected
   JoinCheckDto sse_decode_join_check_dto(SseDeserializer deserializer);
@@ -647,6 +684,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FireNowDto> sse_decode_list_fire_now_dto(SseDeserializer deserializer);
+
+  @protected
+  List<ImportNoteDto> sse_decode_list_import_note_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ListKeyDto sse_decode_list_key_dto(SseDeserializer deserializer);
@@ -1019,6 +1061,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_import_summary_dto(
+    ImportSummaryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_join_mode_dto(
     JoinModeDto self,
     SseSerializer serializer,
@@ -1154,8 +1202,29 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_8(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_import_note_dto(ImportNoteDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_import_note_kind_dto(
+    ImportNoteKindDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_import_report_dto(
     ImportReportDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_import_source_dto(
+    ImportSourceDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_import_summary_dto(
+    ImportSummaryDto self,
     SseSerializer serializer,
   );
 
@@ -1195,6 +1264,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_fire_now_dto(
     List<FireNowDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_import_note_dto(
+    List<ImportNoteDto> self,
     SseSerializer serializer,
   );
 

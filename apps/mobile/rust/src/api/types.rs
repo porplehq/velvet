@@ -7,6 +7,7 @@ use std::str::FromStr;
 use velvet_core as core;
 use velvet_core::VelvetError;
 use velvet_core::engine::{Command, CommandOutput};
+use velvet_core::import::ImportOptions;
 
 /// The error every fallible bridge function returns. `kind` is
 /// `VelvetError::kind()`. `code` tells refusals apart (as the web's error
@@ -1177,6 +1178,16 @@ pub enum CommandDto {
     ImportTaskwarrior {
         json: String,
     },
+    PreviewImport {
+        source: ImportSourceDto,
+        data: String,
+        completed: bool,
+    },
+    ImportTasks {
+        source: ImportSourceDto,
+        data: String,
+        completed: bool,
+    },
 }
 
 impl TryFrom<CommandDto> for Command {
@@ -1231,6 +1242,24 @@ impl TryFrom<CommandDto> for Command {
                 Command::PreviewTaskwarriorImport { json }
             }
             CommandDto::ImportTaskwarrior { json } => Command::ImportTaskwarrior { json },
+            CommandDto::PreviewImport {
+                source,
+                data,
+                completed,
+            } => Command::PreviewImport {
+                source: source.into(),
+                data,
+                options: ImportOptions { completed },
+            },
+            CommandDto::ImportTasks {
+                source,
+                data,
+                completed,
+            } => Command::ImportTasks {
+                source: source.into(),
+                data,
+                options: ImportOptions { completed },
+            },
         })
     }
 }
@@ -1281,6 +1310,24 @@ impl From<Command> for CommandDto {
                 CommandDto::PreviewTaskwarriorImport { json }
             }
             Command::ImportTaskwarrior { json } => CommandDto::ImportTaskwarrior { json },
+            Command::PreviewImport {
+                source,
+                data,
+                options,
+            } => CommandDto::PreviewImport {
+                source: source.into(),
+                data,
+                completed: options.completed,
+            },
+            Command::ImportTasks {
+                source,
+                data,
+                options,
+            } => CommandDto::ImportTasks {
+                source: source.into(),
+                data,
+                completed: options.completed,
+            },
         }
     }
 }
@@ -1301,6 +1348,102 @@ pub struct TwImportPreviewDto {
     pub unreadable: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ImportSourceDto {
+    MicrosoftToDo,
+}
+
+impl From<ImportSourceDto> for core::import::ImportSource {
+    fn from(k: ImportSourceDto) -> Self {
+        match k {
+            ImportSourceDto::MicrosoftToDo => core::import::ImportSource::MicrosoftToDo,
+        }
+    }
+}
+
+impl From<core::import::ImportSource> for ImportSourceDto {
+    fn from(k: core::import::ImportSource) -> Self {
+        match k {
+            core::import::ImportSource::MicrosoftToDo => ImportSourceDto::MicrosoftToDo,
+        }
+    }
+}
+
+/// See `ImportNoteKind` in the core.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ImportNoteKindDto {
+    Repeat,
+    Deadline,
+    Date,
+    Reminder,
+    StartDate,
+    Status,
+    SubtasksInDetails,
+    NewSubtasks,
+    Attachments,
+    Links,
+    Tags,
+    SharedLists,
+    UnknownFields,
+}
+
+impl From<core::import::ImportNoteKind> for ImportNoteKindDto {
+    fn from(k: core::import::ImportNoteKind) -> Self {
+        match k {
+            core::import::ImportNoteKind::Repeat => ImportNoteKindDto::Repeat,
+            core::import::ImportNoteKind::Deadline => ImportNoteKindDto::Deadline,
+            core::import::ImportNoteKind::Date => ImportNoteKindDto::Date,
+            core::import::ImportNoteKind::Reminder => ImportNoteKindDto::Reminder,
+            core::import::ImportNoteKind::StartDate => ImportNoteKindDto::StartDate,
+            core::import::ImportNoteKind::Status => ImportNoteKindDto::Status,
+            core::import::ImportNoteKind::SubtasksInDetails => ImportNoteKindDto::SubtasksInDetails,
+            core::import::ImportNoteKind::NewSubtasks => ImportNoteKindDto::NewSubtasks,
+            core::import::ImportNoteKind::Attachments => ImportNoteKindDto::Attachments,
+            core::import::ImportNoteKind::Links => ImportNoteKindDto::Links,
+            core::import::ImportNoteKind::Tags => ImportNoteKindDto::Tags,
+            core::import::ImportNoteKind::SharedLists => ImportNoteKindDto::SharedLists,
+            core::import::ImportNoteKind::UnknownFields => ImportNoteKindDto::UnknownFields,
+        }
+    }
+}
+
+#[cfg(test)]
+impl From<ImportNoteKindDto> for core::import::ImportNoteKind {
+    fn from(k: ImportNoteKindDto) -> Self {
+        match k {
+            ImportNoteKindDto::Repeat => core::import::ImportNoteKind::Repeat,
+            ImportNoteKindDto::Deadline => core::import::ImportNoteKind::Deadline,
+            ImportNoteKindDto::Date => core::import::ImportNoteKind::Date,
+            ImportNoteKindDto::Reminder => core::import::ImportNoteKind::Reminder,
+            ImportNoteKindDto::StartDate => core::import::ImportNoteKind::StartDate,
+            ImportNoteKindDto::Status => core::import::ImportNoteKind::Status,
+            ImportNoteKindDto::SubtasksInDetails => core::import::ImportNoteKind::SubtasksInDetails,
+            ImportNoteKindDto::NewSubtasks => core::import::ImportNoteKind::NewSubtasks,
+            ImportNoteKindDto::Attachments => core::import::ImportNoteKind::Attachments,
+            ImportNoteKindDto::Links => core::import::ImportNoteKind::Links,
+            ImportNoteKindDto::Tags => core::import::ImportNoteKind::Tags,
+            ImportNoteKindDto::SharedLists => core::import::ImportNoteKind::SharedLists,
+            ImportNoteKindDto::UnknownFields => core::import::ImportNoteKind::UnknownFields,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImportNoteDto {
+    pub kind: ImportNoteKindDto,
+    pub items: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImportSummaryDto {
+    pub tasks: u32,
+    pub lists: u32,
+    pub lists_created: u32,
+    pub already_present: u32,
+    pub completed_left_out: u32,
+    pub notes: Vec<ImportNoteDto>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum CommandOutputDto {
     Done,
@@ -1312,6 +1455,7 @@ pub enum CommandOutputDto {
     Import(ImportReportDto),
     Export(String),
     TwPreview(TwImportPreviewDto),
+    Imported(ImportSummaryDto),
 }
 
 impl From<CommandOutput> for CommandOutputDto {
@@ -1335,6 +1479,21 @@ impl From<CommandOutput> for CommandOutputDto {
                 new_tasks: p.new_tasks as u32,
                 already_present: p.already_present as u32,
                 unreadable: p.unreadable,
+            }),
+            CommandOutput::Imported(s) => CommandOutputDto::Imported(ImportSummaryDto {
+                tasks: s.tasks as u32,
+                lists: s.lists as u32,
+                lists_created: s.lists_created as u32,
+                already_present: s.already_present as u32,
+                completed_left_out: s.completed_left_out as u32,
+                notes: s
+                    .notes
+                    .into_iter()
+                    .map(|n| ImportNoteDto {
+                        kind: n.kind.into(),
+                        items: n.items,
+                    })
+                    .collect(),
             }),
         }
     }
@@ -1369,6 +1528,21 @@ impl TryFrom<CommandOutputDto> for CommandOutput {
                     unreadable: p.unreadable,
                 })
             }
+            CommandOutputDto::Imported(s) => CommandOutput::Imported(core::import::ImportSummary {
+                tasks: s.tasks as usize,
+                lists: s.lists as usize,
+                lists_created: s.lists_created as usize,
+                already_present: s.already_present as usize,
+                completed_left_out: s.completed_left_out as usize,
+                notes: s
+                    .notes
+                    .into_iter()
+                    .map(|n| core::import::ImportNote {
+                        kind: n.kind.into(),
+                        items: n.items,
+                    })
+                    .collect(),
+            }),
         })
     }
 }
@@ -2055,6 +2229,16 @@ mod tests {
             CommandDto::ExportTaskwarrior,
             CommandDto::PreviewTaskwarriorImport { json: "[]".into() },
             CommandDto::ImportTaskwarrior { json: "[]".into() },
+            CommandDto::PreviewImport {
+                source: ImportSourceDto::MicrosoftToDo,
+                data: "{}".into(),
+                completed: true,
+            },
+            CommandDto::ImportTasks {
+                source: ImportSourceDto::MicrosoftToDo,
+                data: "{}".into(),
+                completed: false,
+            },
         ];
         for c in cmds {
             let core_cmd = core::engine::Command::try_from(c.clone()).unwrap();
@@ -2081,6 +2265,17 @@ mod tests {
                 new_tasks: 1,
                 already_present: 2,
                 unreadable: vec!["index 3: no uuid".into()],
+            }),
+            CommandOutputDto::Imported(ImportSummaryDto {
+                tasks: 1,
+                lists: 2,
+                lists_created: 3,
+                already_present: 4,
+                completed_left_out: 5,
+                notes: vec![ImportNoteDto {
+                    kind: ImportNoteKindDto::Repeat,
+                    items: vec!["Repeat test".into()],
+                }],
             }),
         ];
         for o in outs {

@@ -55,7 +55,7 @@ extension CommandDtoPatterns on CommandDto {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CommandDto_CreateList value)?  createList,TResult Function( CommandDto_RenameList value)?  renameList,TResult Function( CommandDto_DeleteList value)?  deleteList,TResult Function( CommandDto_MoveList value)?  moveList,TResult Function( CommandDto_SetListSort value)?  setListSort,TResult Function( CommandDto_RenameTag value)?  renameTag,TResult Function( CommandDto_DeleteTag value)?  deleteTag,TResult Function( CommandDto_SetStarredSort value)?  setStarredSort,TResult Function( CommandDto_AddTask value)?  addTask,TResult Function( CommandDto_UpdateTask value)?  updateTask,TResult Function( CommandDto_MoveTask value)?  moveTask,TResult Function( CommandDto_Complete value)?  complete,TResult Function( CommandDto_CompleteReminded value)?  completeReminded,TResult Function( CommandDto_Uncomplete value)?  uncomplete,TResult Function( CommandDto_DeleteTask value)?  deleteTask,TResult Function( CommandDto_DeleteCompleted value)?  deleteCompleted,TResult Function( CommandDto_Undo value)?  undo,TResult Function( CommandDto_ImportGoogle value)?  importGoogle,TResult Function( CommandDto_ExportJson value)?  exportJson,TResult Function( CommandDto_ExportTaskwarrior value)?  exportTaskwarrior,TResult Function( CommandDto_PreviewTaskwarriorImport value)?  previewTaskwarriorImport,TResult Function( CommandDto_ImportTaskwarrior value)?  importTaskwarrior,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CommandDto_CreateList value)?  createList,TResult Function( CommandDto_RenameList value)?  renameList,TResult Function( CommandDto_DeleteList value)?  deleteList,TResult Function( CommandDto_MoveList value)?  moveList,TResult Function( CommandDto_SetListSort value)?  setListSort,TResult Function( CommandDto_RenameTag value)?  renameTag,TResult Function( CommandDto_DeleteTag value)?  deleteTag,TResult Function( CommandDto_SetStarredSort value)?  setStarredSort,TResult Function( CommandDto_AddTask value)?  addTask,TResult Function( CommandDto_UpdateTask value)?  updateTask,TResult Function( CommandDto_MoveTask value)?  moveTask,TResult Function( CommandDto_Complete value)?  complete,TResult Function( CommandDto_CompleteReminded value)?  completeReminded,TResult Function( CommandDto_Uncomplete value)?  uncomplete,TResult Function( CommandDto_DeleteTask value)?  deleteTask,TResult Function( CommandDto_DeleteCompleted value)?  deleteCompleted,TResult Function( CommandDto_Undo value)?  undo,TResult Function( CommandDto_ImportGoogle value)?  importGoogle,TResult Function( CommandDto_ExportJson value)?  exportJson,TResult Function( CommandDto_ExportTaskwarrior value)?  exportTaskwarrior,TResult Function( CommandDto_PreviewTaskwarriorImport value)?  previewTaskwarriorImport,TResult Function( CommandDto_ImportTaskwarrior value)?  importTaskwarrior,TResult Function( CommandDto_PreviewImport value)?  previewImport,TResult Function( CommandDto_ImportTasks value)?  importTasks,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case CommandDto_CreateList() when createList != null:
@@ -80,7 +80,9 @@ return importGoogle(_that);case CommandDto_ExportJson() when exportJson != null:
 return exportJson(_that);case CommandDto_ExportTaskwarrior() when exportTaskwarrior != null:
 return exportTaskwarrior(_that);case CommandDto_PreviewTaskwarriorImport() when previewTaskwarriorImport != null:
 return previewTaskwarriorImport(_that);case CommandDto_ImportTaskwarrior() when importTaskwarrior != null:
-return importTaskwarrior(_that);case _:
+return importTaskwarrior(_that);case CommandDto_PreviewImport() when previewImport != null:
+return previewImport(_that);case CommandDto_ImportTasks() when importTasks != null:
+return importTasks(_that);case _:
   return orElse();
 
 }
@@ -98,7 +100,7 @@ return importTaskwarrior(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CommandDto_CreateList value)  createList,required TResult Function( CommandDto_RenameList value)  renameList,required TResult Function( CommandDto_DeleteList value)  deleteList,required TResult Function( CommandDto_MoveList value)  moveList,required TResult Function( CommandDto_SetListSort value)  setListSort,required TResult Function( CommandDto_RenameTag value)  renameTag,required TResult Function( CommandDto_DeleteTag value)  deleteTag,required TResult Function( CommandDto_SetStarredSort value)  setStarredSort,required TResult Function( CommandDto_AddTask value)  addTask,required TResult Function( CommandDto_UpdateTask value)  updateTask,required TResult Function( CommandDto_MoveTask value)  moveTask,required TResult Function( CommandDto_Complete value)  complete,required TResult Function( CommandDto_CompleteReminded value)  completeReminded,required TResult Function( CommandDto_Uncomplete value)  uncomplete,required TResult Function( CommandDto_DeleteTask value)  deleteTask,required TResult Function( CommandDto_DeleteCompleted value)  deleteCompleted,required TResult Function( CommandDto_Undo value)  undo,required TResult Function( CommandDto_ImportGoogle value)  importGoogle,required TResult Function( CommandDto_ExportJson value)  exportJson,required TResult Function( CommandDto_ExportTaskwarrior value)  exportTaskwarrior,required TResult Function( CommandDto_PreviewTaskwarriorImport value)  previewTaskwarriorImport,required TResult Function( CommandDto_ImportTaskwarrior value)  importTaskwarrior,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CommandDto_CreateList value)  createList,required TResult Function( CommandDto_RenameList value)  renameList,required TResult Function( CommandDto_DeleteList value)  deleteList,required TResult Function( CommandDto_MoveList value)  moveList,required TResult Function( CommandDto_SetListSort value)  setListSort,required TResult Function( CommandDto_RenameTag value)  renameTag,required TResult Function( CommandDto_DeleteTag value)  deleteTag,required TResult Function( CommandDto_SetStarredSort value)  setStarredSort,required TResult Function( CommandDto_AddTask value)  addTask,required TResult Function( CommandDto_UpdateTask value)  updateTask,required TResult Function( CommandDto_MoveTask value)  moveTask,required TResult Function( CommandDto_Complete value)  complete,required TResult Function( CommandDto_CompleteReminded value)  completeReminded,required TResult Function( CommandDto_Uncomplete value)  uncomplete,required TResult Function( CommandDto_DeleteTask value)  deleteTask,required TResult Function( CommandDto_DeleteCompleted value)  deleteCompleted,required TResult Function( CommandDto_Undo value)  undo,required TResult Function( CommandDto_ImportGoogle value)  importGoogle,required TResult Function( CommandDto_ExportJson value)  exportJson,required TResult Function( CommandDto_ExportTaskwarrior value)  exportTaskwarrior,required TResult Function( CommandDto_PreviewTaskwarriorImport value)  previewTaskwarriorImport,required TResult Function( CommandDto_ImportTaskwarrior value)  importTaskwarrior,required TResult Function( CommandDto_PreviewImport value)  previewImport,required TResult Function( CommandDto_ImportTasks value)  importTasks,}){
 final _that = this;
 switch (_that) {
 case CommandDto_CreateList():
@@ -123,7 +125,9 @@ return importGoogle(_that);case CommandDto_ExportJson():
 return exportJson(_that);case CommandDto_ExportTaskwarrior():
 return exportTaskwarrior(_that);case CommandDto_PreviewTaskwarriorImport():
 return previewTaskwarriorImport(_that);case CommandDto_ImportTaskwarrior():
-return importTaskwarrior(_that);}
+return importTaskwarrior(_that);case CommandDto_PreviewImport():
+return previewImport(_that);case CommandDto_ImportTasks():
+return importTasks(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -137,7 +141,7 @@ return importTaskwarrior(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CommandDto_CreateList value)?  createList,TResult? Function( CommandDto_RenameList value)?  renameList,TResult? Function( CommandDto_DeleteList value)?  deleteList,TResult? Function( CommandDto_MoveList value)?  moveList,TResult? Function( CommandDto_SetListSort value)?  setListSort,TResult? Function( CommandDto_RenameTag value)?  renameTag,TResult? Function( CommandDto_DeleteTag value)?  deleteTag,TResult? Function( CommandDto_SetStarredSort value)?  setStarredSort,TResult? Function( CommandDto_AddTask value)?  addTask,TResult? Function( CommandDto_UpdateTask value)?  updateTask,TResult? Function( CommandDto_MoveTask value)?  moveTask,TResult? Function( CommandDto_Complete value)?  complete,TResult? Function( CommandDto_CompleteReminded value)?  completeReminded,TResult? Function( CommandDto_Uncomplete value)?  uncomplete,TResult? Function( CommandDto_DeleteTask value)?  deleteTask,TResult? Function( CommandDto_DeleteCompleted value)?  deleteCompleted,TResult? Function( CommandDto_Undo value)?  undo,TResult? Function( CommandDto_ImportGoogle value)?  importGoogle,TResult? Function( CommandDto_ExportJson value)?  exportJson,TResult? Function( CommandDto_ExportTaskwarrior value)?  exportTaskwarrior,TResult? Function( CommandDto_PreviewTaskwarriorImport value)?  previewTaskwarriorImport,TResult? Function( CommandDto_ImportTaskwarrior value)?  importTaskwarrior,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CommandDto_CreateList value)?  createList,TResult? Function( CommandDto_RenameList value)?  renameList,TResult? Function( CommandDto_DeleteList value)?  deleteList,TResult? Function( CommandDto_MoveList value)?  moveList,TResult? Function( CommandDto_SetListSort value)?  setListSort,TResult? Function( CommandDto_RenameTag value)?  renameTag,TResult? Function( CommandDto_DeleteTag value)?  deleteTag,TResult? Function( CommandDto_SetStarredSort value)?  setStarredSort,TResult? Function( CommandDto_AddTask value)?  addTask,TResult? Function( CommandDto_UpdateTask value)?  updateTask,TResult? Function( CommandDto_MoveTask value)?  moveTask,TResult? Function( CommandDto_Complete value)?  complete,TResult? Function( CommandDto_CompleteReminded value)?  completeReminded,TResult? Function( CommandDto_Uncomplete value)?  uncomplete,TResult? Function( CommandDto_DeleteTask value)?  deleteTask,TResult? Function( CommandDto_DeleteCompleted value)?  deleteCompleted,TResult? Function( CommandDto_Undo value)?  undo,TResult? Function( CommandDto_ImportGoogle value)?  importGoogle,TResult? Function( CommandDto_ExportJson value)?  exportJson,TResult? Function( CommandDto_ExportTaskwarrior value)?  exportTaskwarrior,TResult? Function( CommandDto_PreviewTaskwarriorImport value)?  previewTaskwarriorImport,TResult? Function( CommandDto_ImportTaskwarrior value)?  importTaskwarrior,TResult? Function( CommandDto_PreviewImport value)?  previewImport,TResult? Function( CommandDto_ImportTasks value)?  importTasks,}){
 final _that = this;
 switch (_that) {
 case CommandDto_CreateList() when createList != null:
@@ -162,7 +166,9 @@ return importGoogle(_that);case CommandDto_ExportJson() when exportJson != null:
 return exportJson(_that);case CommandDto_ExportTaskwarrior() when exportTaskwarrior != null:
 return exportTaskwarrior(_that);case CommandDto_PreviewTaskwarriorImport() when previewTaskwarriorImport != null:
 return previewTaskwarriorImport(_that);case CommandDto_ImportTaskwarrior() when importTaskwarrior != null:
-return importTaskwarrior(_that);case _:
+return importTaskwarrior(_that);case CommandDto_PreviewImport() when previewImport != null:
+return previewImport(_that);case CommandDto_ImportTasks() when importTasks != null:
+return importTasks(_that);case _:
   return null;
 
 }
@@ -179,7 +185,7 @@ return importTaskwarrior(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String name)?  createList,TResult Function( ListKeyDto list,  String name)?  renameList,TResult Function( ListKeyDto list)?  deleteList,TResult Function( ListKeyDto list,  int toIndex)?  moveList,TResult Function( ListKeyDto list,  SortModeDto sort)?  setListSort,TResult Function( String tag,  String name,  bool merge)?  renameTag,TResult Function( String tag)?  deleteTag,TResult Function( SortModeDto sort)?  setStarredSort,TResult Function( NewTaskDto field0)?  addTask,TResult Function( String id,  TaskPatchDto patch)?  updateTask,TResult Function( String id,  MoveToDto to)?  moveTask,TResult Function( String id)?  complete,TResult Function( String id,  PlatformInt64 fireAt)?  completeReminded,TResult Function( String id)?  uncomplete,TResult Function( String id)?  deleteTask,TResult Function( ListKeyDto list)?  deleteCompleted,TResult Function()?  undo,TResult Function( String json)?  importGoogle,TResult Function()?  exportJson,TResult Function()?  exportTaskwarrior,TResult Function( String json)?  previewTaskwarriorImport,TResult Function( String json)?  importTaskwarrior,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String name)?  createList,TResult Function( ListKeyDto list,  String name)?  renameList,TResult Function( ListKeyDto list)?  deleteList,TResult Function( ListKeyDto list,  int toIndex)?  moveList,TResult Function( ListKeyDto list,  SortModeDto sort)?  setListSort,TResult Function( String tag,  String name,  bool merge)?  renameTag,TResult Function( String tag)?  deleteTag,TResult Function( SortModeDto sort)?  setStarredSort,TResult Function( NewTaskDto field0)?  addTask,TResult Function( String id,  TaskPatchDto patch)?  updateTask,TResult Function( String id,  MoveToDto to)?  moveTask,TResult Function( String id)?  complete,TResult Function( String id,  PlatformInt64 fireAt)?  completeReminded,TResult Function( String id)?  uncomplete,TResult Function( String id)?  deleteTask,TResult Function( ListKeyDto list)?  deleteCompleted,TResult Function()?  undo,TResult Function( String json)?  importGoogle,TResult Function()?  exportJson,TResult Function()?  exportTaskwarrior,TResult Function( String json)?  previewTaskwarriorImport,TResult Function( String json)?  importTaskwarrior,TResult Function( ImportSourceDto source,  String data,  bool completed)?  previewImport,TResult Function( ImportSourceDto source,  String data,  bool completed)?  importTasks,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CommandDto_CreateList() when createList != null:
 return createList(_that.name);case CommandDto_RenameList() when renameList != null:
@@ -203,7 +209,9 @@ return importGoogle(_that.json);case CommandDto_ExportJson() when exportJson != 
 return exportJson();case CommandDto_ExportTaskwarrior() when exportTaskwarrior != null:
 return exportTaskwarrior();case CommandDto_PreviewTaskwarriorImport() when previewTaskwarriorImport != null:
 return previewTaskwarriorImport(_that.json);case CommandDto_ImportTaskwarrior() when importTaskwarrior != null:
-return importTaskwarrior(_that.json);case _:
+return importTaskwarrior(_that.json);case CommandDto_PreviewImport() when previewImport != null:
+return previewImport(_that.source,_that.data,_that.completed);case CommandDto_ImportTasks() when importTasks != null:
+return importTasks(_that.source,_that.data,_that.completed);case _:
   return orElse();
 
 }
@@ -221,7 +229,7 @@ return importTaskwarrior(_that.json);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String name)  createList,required TResult Function( ListKeyDto list,  String name)  renameList,required TResult Function( ListKeyDto list)  deleteList,required TResult Function( ListKeyDto list,  int toIndex)  moveList,required TResult Function( ListKeyDto list,  SortModeDto sort)  setListSort,required TResult Function( String tag,  String name,  bool merge)  renameTag,required TResult Function( String tag)  deleteTag,required TResult Function( SortModeDto sort)  setStarredSort,required TResult Function( NewTaskDto field0)  addTask,required TResult Function( String id,  TaskPatchDto patch)  updateTask,required TResult Function( String id,  MoveToDto to)  moveTask,required TResult Function( String id)  complete,required TResult Function( String id,  PlatformInt64 fireAt)  completeReminded,required TResult Function( String id)  uncomplete,required TResult Function( String id)  deleteTask,required TResult Function( ListKeyDto list)  deleteCompleted,required TResult Function()  undo,required TResult Function( String json)  importGoogle,required TResult Function()  exportJson,required TResult Function()  exportTaskwarrior,required TResult Function( String json)  previewTaskwarriorImport,required TResult Function( String json)  importTaskwarrior,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String name)  createList,required TResult Function( ListKeyDto list,  String name)  renameList,required TResult Function( ListKeyDto list)  deleteList,required TResult Function( ListKeyDto list,  int toIndex)  moveList,required TResult Function( ListKeyDto list,  SortModeDto sort)  setListSort,required TResult Function( String tag,  String name,  bool merge)  renameTag,required TResult Function( String tag)  deleteTag,required TResult Function( SortModeDto sort)  setStarredSort,required TResult Function( NewTaskDto field0)  addTask,required TResult Function( String id,  TaskPatchDto patch)  updateTask,required TResult Function( String id,  MoveToDto to)  moveTask,required TResult Function( String id)  complete,required TResult Function( String id,  PlatformInt64 fireAt)  completeReminded,required TResult Function( String id)  uncomplete,required TResult Function( String id)  deleteTask,required TResult Function( ListKeyDto list)  deleteCompleted,required TResult Function()  undo,required TResult Function( String json)  importGoogle,required TResult Function()  exportJson,required TResult Function()  exportTaskwarrior,required TResult Function( String json)  previewTaskwarriorImport,required TResult Function( String json)  importTaskwarrior,required TResult Function( ImportSourceDto source,  String data,  bool completed)  previewImport,required TResult Function( ImportSourceDto source,  String data,  bool completed)  importTasks,}) {final _that = this;
 switch (_that) {
 case CommandDto_CreateList():
 return createList(_that.name);case CommandDto_RenameList():
@@ -245,7 +253,9 @@ return importGoogle(_that.json);case CommandDto_ExportJson():
 return exportJson();case CommandDto_ExportTaskwarrior():
 return exportTaskwarrior();case CommandDto_PreviewTaskwarriorImport():
 return previewTaskwarriorImport(_that.json);case CommandDto_ImportTaskwarrior():
-return importTaskwarrior(_that.json);}
+return importTaskwarrior(_that.json);case CommandDto_PreviewImport():
+return previewImport(_that.source,_that.data,_that.completed);case CommandDto_ImportTasks():
+return importTasks(_that.source,_that.data,_that.completed);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -259,7 +269,7 @@ return importTaskwarrior(_that.json);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String name)?  createList,TResult? Function( ListKeyDto list,  String name)?  renameList,TResult? Function( ListKeyDto list)?  deleteList,TResult? Function( ListKeyDto list,  int toIndex)?  moveList,TResult? Function( ListKeyDto list,  SortModeDto sort)?  setListSort,TResult? Function( String tag,  String name,  bool merge)?  renameTag,TResult? Function( String tag)?  deleteTag,TResult? Function( SortModeDto sort)?  setStarredSort,TResult? Function( NewTaskDto field0)?  addTask,TResult? Function( String id,  TaskPatchDto patch)?  updateTask,TResult? Function( String id,  MoveToDto to)?  moveTask,TResult? Function( String id)?  complete,TResult? Function( String id,  PlatformInt64 fireAt)?  completeReminded,TResult? Function( String id)?  uncomplete,TResult? Function( String id)?  deleteTask,TResult? Function( ListKeyDto list)?  deleteCompleted,TResult? Function()?  undo,TResult? Function( String json)?  importGoogle,TResult? Function()?  exportJson,TResult? Function()?  exportTaskwarrior,TResult? Function( String json)?  previewTaskwarriorImport,TResult? Function( String json)?  importTaskwarrior,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String name)?  createList,TResult? Function( ListKeyDto list,  String name)?  renameList,TResult? Function( ListKeyDto list)?  deleteList,TResult? Function( ListKeyDto list,  int toIndex)?  moveList,TResult? Function( ListKeyDto list,  SortModeDto sort)?  setListSort,TResult? Function( String tag,  String name,  bool merge)?  renameTag,TResult? Function( String tag)?  deleteTag,TResult? Function( SortModeDto sort)?  setStarredSort,TResult? Function( NewTaskDto field0)?  addTask,TResult? Function( String id,  TaskPatchDto patch)?  updateTask,TResult? Function( String id,  MoveToDto to)?  moveTask,TResult? Function( String id)?  complete,TResult? Function( String id,  PlatformInt64 fireAt)?  completeReminded,TResult? Function( String id)?  uncomplete,TResult? Function( String id)?  deleteTask,TResult? Function( ListKeyDto list)?  deleteCompleted,TResult? Function()?  undo,TResult? Function( String json)?  importGoogle,TResult? Function()?  exportJson,TResult? Function()?  exportTaskwarrior,TResult? Function( String json)?  previewTaskwarriorImport,TResult? Function( String json)?  importTaskwarrior,TResult? Function( ImportSourceDto source,  String data,  bool completed)?  previewImport,TResult? Function( ImportSourceDto source,  String data,  bool completed)?  importTasks,}) {final _that = this;
 switch (_that) {
 case CommandDto_CreateList() when createList != null:
 return createList(_that.name);case CommandDto_RenameList() when renameList != null:
@@ -283,7 +293,9 @@ return importGoogle(_that.json);case CommandDto_ExportJson() when exportJson != 
 return exportJson();case CommandDto_ExportTaskwarrior() when exportTaskwarrior != null:
 return exportTaskwarrior();case CommandDto_PreviewTaskwarriorImport() when previewTaskwarriorImport != null:
 return previewTaskwarriorImport(_that.json);case CommandDto_ImportTaskwarrior() when importTaskwarrior != null:
-return importTaskwarrior(_that.json);case _:
+return importTaskwarrior(_that.json);case CommandDto_PreviewImport() when previewImport != null:
+return previewImport(_that.source,_that.data,_that.completed);case CommandDto_ImportTasks() when importTasks != null:
+return importTasks(_that.source,_that.data,_that.completed);case _:
   return null;
 
 }
@@ -1703,6 +1715,146 @@ as String,
 }
 
 /// @nodoc
+
+
+class CommandDto_PreviewImport extends CommandDto {
+  const CommandDto_PreviewImport({required this.source, required this.data, required this.completed}): super._();
+  
+
+ final  ImportSourceDto source;
+ final  String data;
+ final  bool completed;
+
+/// Create a copy of CommandDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CommandDto_PreviewImportCopyWith<CommandDto_PreviewImport> get copyWith => _$CommandDto_PreviewImportCopyWithImpl<CommandDto_PreviewImport>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandDto_PreviewImport&&(identical(other.source, source) || other.source == source)&&(identical(other.data, data) || other.data == data)&&(identical(other.completed, completed) || other.completed == completed));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,source,data,completed);
+
+@override
+String toString() {
+  return 'CommandDto.previewImport(source: $source, data: $data, completed: $completed)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CommandDto_PreviewImportCopyWith<$Res> implements $CommandDtoCopyWith<$Res> {
+  factory $CommandDto_PreviewImportCopyWith(CommandDto_PreviewImport value, $Res Function(CommandDto_PreviewImport) _then) = _$CommandDto_PreviewImportCopyWithImpl;
+@useResult
+$Res call({
+ ImportSourceDto source, String data, bool completed
+});
+
+
+
+
+}
+/// @nodoc
+class _$CommandDto_PreviewImportCopyWithImpl<$Res>
+    implements $CommandDto_PreviewImportCopyWith<$Res> {
+  _$CommandDto_PreviewImportCopyWithImpl(this._self, this._then);
+
+  final CommandDto_PreviewImport _self;
+  final $Res Function(CommandDto_PreviewImport) _then;
+
+/// Create a copy of CommandDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? source = null,Object? data = null,Object? completed = null,}) {
+  return _then(CommandDto_PreviewImport(
+source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as ImportSourceDto,data: null == data ? _self.data : data // ignore: cast_nullable_to_non_nullable
+as String,completed: null == completed ? _self.completed : completed // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class CommandDto_ImportTasks extends CommandDto {
+  const CommandDto_ImportTasks({required this.source, required this.data, required this.completed}): super._();
+  
+
+ final  ImportSourceDto source;
+ final  String data;
+ final  bool completed;
+
+/// Create a copy of CommandDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CommandDto_ImportTasksCopyWith<CommandDto_ImportTasks> get copyWith => _$CommandDto_ImportTasksCopyWithImpl<CommandDto_ImportTasks>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandDto_ImportTasks&&(identical(other.source, source) || other.source == source)&&(identical(other.data, data) || other.data == data)&&(identical(other.completed, completed) || other.completed == completed));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,source,data,completed);
+
+@override
+String toString() {
+  return 'CommandDto.importTasks(source: $source, data: $data, completed: $completed)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CommandDto_ImportTasksCopyWith<$Res> implements $CommandDtoCopyWith<$Res> {
+  factory $CommandDto_ImportTasksCopyWith(CommandDto_ImportTasks value, $Res Function(CommandDto_ImportTasks) _then) = _$CommandDto_ImportTasksCopyWithImpl;
+@useResult
+$Res call({
+ ImportSourceDto source, String data, bool completed
+});
+
+
+
+
+}
+/// @nodoc
+class _$CommandDto_ImportTasksCopyWithImpl<$Res>
+    implements $CommandDto_ImportTasksCopyWith<$Res> {
+  _$CommandDto_ImportTasksCopyWithImpl(this._self, this._then);
+
+  final CommandDto_ImportTasks _self;
+  final $Res Function(CommandDto_ImportTasks) _then;
+
+/// Create a copy of CommandDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? source = null,Object? data = null,Object? completed = null,}) {
+  return _then(CommandDto_ImportTasks(
+source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as ImportSourceDto,data: null == data ? _self.data : data // ignore: cast_nullable_to_non_nullable
+as String,completed: null == completed ? _self.completed : completed // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$CommandOutputDto {
 
 
@@ -1746,7 +1898,7 @@ extension CommandOutputDtoPatterns on CommandOutputDto {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CommandOutputDto_Done value)?  done,TResult Function( CommandOutputDto_List value)?  list,TResult Function( CommandOutputDto_Task value)?  task,TResult Function( CommandOutputDto_Successor value)?  successor,TResult Function( CommandOutputDto_Count value)?  count,TResult Function( CommandOutputDto_Undone value)?  undone,TResult Function( CommandOutputDto_Import value)?  import_,TResult Function( CommandOutputDto_Export value)?  export_,TResult Function( CommandOutputDto_TwPreview value)?  twPreview,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CommandOutputDto_Done value)?  done,TResult Function( CommandOutputDto_List value)?  list,TResult Function( CommandOutputDto_Task value)?  task,TResult Function( CommandOutputDto_Successor value)?  successor,TResult Function( CommandOutputDto_Count value)?  count,TResult Function( CommandOutputDto_Undone value)?  undone,TResult Function( CommandOutputDto_Import value)?  import_,TResult Function( CommandOutputDto_Export value)?  export_,TResult Function( CommandOutputDto_TwPreview value)?  twPreview,TResult Function( CommandOutputDto_Imported value)?  imported,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case CommandOutputDto_Done() when done != null:
@@ -1758,7 +1910,8 @@ return count(_that);case CommandOutputDto_Undone() when undone != null:
 return undone(_that);case CommandOutputDto_Import() when import_ != null:
 return import_(_that);case CommandOutputDto_Export() when export_ != null:
 return export_(_that);case CommandOutputDto_TwPreview() when twPreview != null:
-return twPreview(_that);case _:
+return twPreview(_that);case CommandOutputDto_Imported() when imported != null:
+return imported(_that);case _:
   return orElse();
 
 }
@@ -1776,7 +1929,7 @@ return twPreview(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CommandOutputDto_Done value)  done,required TResult Function( CommandOutputDto_List value)  list,required TResult Function( CommandOutputDto_Task value)  task,required TResult Function( CommandOutputDto_Successor value)  successor,required TResult Function( CommandOutputDto_Count value)  count,required TResult Function( CommandOutputDto_Undone value)  undone,required TResult Function( CommandOutputDto_Import value)  import_,required TResult Function( CommandOutputDto_Export value)  export_,required TResult Function( CommandOutputDto_TwPreview value)  twPreview,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CommandOutputDto_Done value)  done,required TResult Function( CommandOutputDto_List value)  list,required TResult Function( CommandOutputDto_Task value)  task,required TResult Function( CommandOutputDto_Successor value)  successor,required TResult Function( CommandOutputDto_Count value)  count,required TResult Function( CommandOutputDto_Undone value)  undone,required TResult Function( CommandOutputDto_Import value)  import_,required TResult Function( CommandOutputDto_Export value)  export_,required TResult Function( CommandOutputDto_TwPreview value)  twPreview,required TResult Function( CommandOutputDto_Imported value)  imported,}){
 final _that = this;
 switch (_that) {
 case CommandOutputDto_Done():
@@ -1788,7 +1941,8 @@ return count(_that);case CommandOutputDto_Undone():
 return undone(_that);case CommandOutputDto_Import():
 return import_(_that);case CommandOutputDto_Export():
 return export_(_that);case CommandOutputDto_TwPreview():
-return twPreview(_that);}
+return twPreview(_that);case CommandOutputDto_Imported():
+return imported(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -1802,7 +1956,7 @@ return twPreview(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CommandOutputDto_Done value)?  done,TResult? Function( CommandOutputDto_List value)?  list,TResult? Function( CommandOutputDto_Task value)?  task,TResult? Function( CommandOutputDto_Successor value)?  successor,TResult? Function( CommandOutputDto_Count value)?  count,TResult? Function( CommandOutputDto_Undone value)?  undone,TResult? Function( CommandOutputDto_Import value)?  import_,TResult? Function( CommandOutputDto_Export value)?  export_,TResult? Function( CommandOutputDto_TwPreview value)?  twPreview,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CommandOutputDto_Done value)?  done,TResult? Function( CommandOutputDto_List value)?  list,TResult? Function( CommandOutputDto_Task value)?  task,TResult? Function( CommandOutputDto_Successor value)?  successor,TResult? Function( CommandOutputDto_Count value)?  count,TResult? Function( CommandOutputDto_Undone value)?  undone,TResult? Function( CommandOutputDto_Import value)?  import_,TResult? Function( CommandOutputDto_Export value)?  export_,TResult? Function( CommandOutputDto_TwPreview value)?  twPreview,TResult? Function( CommandOutputDto_Imported value)?  imported,}){
 final _that = this;
 switch (_that) {
 case CommandOutputDto_Done() when done != null:
@@ -1814,7 +1968,8 @@ return count(_that);case CommandOutputDto_Undone() when undone != null:
 return undone(_that);case CommandOutputDto_Import() when import_ != null:
 return import_(_that);case CommandOutputDto_Export() when export_ != null:
 return export_(_that);case CommandOutputDto_TwPreview() when twPreview != null:
-return twPreview(_that);case _:
+return twPreview(_that);case CommandOutputDto_Imported() when imported != null:
+return imported(_that);case _:
   return null;
 
 }
@@ -1831,7 +1986,7 @@ return twPreview(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  done,TResult Function( ListKeyDto field0)?  list,TResult Function( String field0)?  task,TResult Function( String? field0)?  successor,TResult Function( int field0)?  count,TResult Function( bool field0)?  undone,TResult Function( ImportReportDto field0)?  import_,TResult Function( String field0)?  export_,TResult Function( TwImportPreviewDto field0)?  twPreview,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  done,TResult Function( ListKeyDto field0)?  list,TResult Function( String field0)?  task,TResult Function( String? field0)?  successor,TResult Function( int field0)?  count,TResult Function( bool field0)?  undone,TResult Function( ImportReportDto field0)?  import_,TResult Function( String field0)?  export_,TResult Function( TwImportPreviewDto field0)?  twPreview,TResult Function( ImportSummaryDto field0)?  imported,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CommandOutputDto_Done() when done != null:
 return done();case CommandOutputDto_List() when list != null:
@@ -1842,7 +1997,8 @@ return count(_that.field0);case CommandOutputDto_Undone() when undone != null:
 return undone(_that.field0);case CommandOutputDto_Import() when import_ != null:
 return import_(_that.field0);case CommandOutputDto_Export() when export_ != null:
 return export_(_that.field0);case CommandOutputDto_TwPreview() when twPreview != null:
-return twPreview(_that.field0);case _:
+return twPreview(_that.field0);case CommandOutputDto_Imported() when imported != null:
+return imported(_that.field0);case _:
   return orElse();
 
 }
@@ -1860,7 +2016,7 @@ return twPreview(_that.field0);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  done,required TResult Function( ListKeyDto field0)  list,required TResult Function( String field0)  task,required TResult Function( String? field0)  successor,required TResult Function( int field0)  count,required TResult Function( bool field0)  undone,required TResult Function( ImportReportDto field0)  import_,required TResult Function( String field0)  export_,required TResult Function( TwImportPreviewDto field0)  twPreview,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  done,required TResult Function( ListKeyDto field0)  list,required TResult Function( String field0)  task,required TResult Function( String? field0)  successor,required TResult Function( int field0)  count,required TResult Function( bool field0)  undone,required TResult Function( ImportReportDto field0)  import_,required TResult Function( String field0)  export_,required TResult Function( TwImportPreviewDto field0)  twPreview,required TResult Function( ImportSummaryDto field0)  imported,}) {final _that = this;
 switch (_that) {
 case CommandOutputDto_Done():
 return done();case CommandOutputDto_List():
@@ -1871,7 +2027,8 @@ return count(_that.field0);case CommandOutputDto_Undone():
 return undone(_that.field0);case CommandOutputDto_Import():
 return import_(_that.field0);case CommandOutputDto_Export():
 return export_(_that.field0);case CommandOutputDto_TwPreview():
-return twPreview(_that.field0);}
+return twPreview(_that.field0);case CommandOutputDto_Imported():
+return imported(_that.field0);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -1885,7 +2042,7 @@ return twPreview(_that.field0);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  done,TResult? Function( ListKeyDto field0)?  list,TResult? Function( String field0)?  task,TResult? Function( String? field0)?  successor,TResult? Function( int field0)?  count,TResult? Function( bool field0)?  undone,TResult? Function( ImportReportDto field0)?  import_,TResult? Function( String field0)?  export_,TResult? Function( TwImportPreviewDto field0)?  twPreview,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  done,TResult? Function( ListKeyDto field0)?  list,TResult? Function( String field0)?  task,TResult? Function( String? field0)?  successor,TResult? Function( int field0)?  count,TResult? Function( bool field0)?  undone,TResult? Function( ImportReportDto field0)?  import_,TResult? Function( String field0)?  export_,TResult? Function( TwImportPreviewDto field0)?  twPreview,TResult? Function( ImportSummaryDto field0)?  imported,}) {final _that = this;
 switch (_that) {
 case CommandOutputDto_Done() when done != null:
 return done();case CommandOutputDto_List() when list != null:
@@ -1896,7 +2053,8 @@ return count(_that.field0);case CommandOutputDto_Undone() when undone != null:
 return undone(_that.field0);case CommandOutputDto_Import() when import_ != null:
 return import_(_that.field0);case CommandOutputDto_Export() when export_ != null:
 return export_(_that.field0);case CommandOutputDto_TwPreview() when twPreview != null:
-return twPreview(_that.field0);case _:
+return twPreview(_that.field0);case CommandOutputDto_Imported() when imported != null:
+return imported(_that.field0);case _:
   return null;
 
 }
@@ -2467,6 +2625,72 @@ class _$CommandOutputDto_TwPreviewCopyWithImpl<$Res>
   return _then(CommandOutputDto_TwPreview(
 null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
 as TwImportPreviewDto,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class CommandOutputDto_Imported extends CommandOutputDto {
+  const CommandOutputDto_Imported(this.field0): super._();
+  
+
+ final  ImportSummaryDto field0;
+
+/// Create a copy of CommandOutputDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CommandOutputDto_ImportedCopyWith<CommandOutputDto_Imported> get copyWith => _$CommandOutputDto_ImportedCopyWithImpl<CommandOutputDto_Imported>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommandOutputDto_Imported&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,field0);
+
+@override
+String toString() {
+  return 'CommandOutputDto.imported(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CommandOutputDto_ImportedCopyWith<$Res> implements $CommandOutputDtoCopyWith<$Res> {
+  factory $CommandOutputDto_ImportedCopyWith(CommandOutputDto_Imported value, $Res Function(CommandOutputDto_Imported) _then) = _$CommandOutputDto_ImportedCopyWithImpl;
+@useResult
+$Res call({
+ ImportSummaryDto field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$CommandOutputDto_ImportedCopyWithImpl<$Res>
+    implements $CommandOutputDto_ImportedCopyWith<$Res> {
+  _$CommandOutputDto_ImportedCopyWithImpl(this._self, this._then);
+
+  final CommandOutputDto_Imported _self;
+  final $Res Function(CommandOutputDto_Imported) _then;
+
+/// Create a copy of CommandOutputDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(CommandOutputDto_Imported(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as ImportSummaryDto,
   ));
 }
 

@@ -1,0 +1,70 @@
+{
+  "lists": [
+    {
+      "@odata.type": "#microsoft.graph.todoTaskList",
+      "id": "L-default", "displayName": "Tasks", "isOwner": true, "isShared": false, "wellknownListName": "defaultList",
+      "tasks": [
+        {
+          "@odata.etag": "W/\"a\"", "id": "plain", "title": "Water the ferns", "status": "notStarted", "importance": "low",
+          "isReminderOn": false, "hasAttachments": false, "categories": ["Red category", "Errand", "a,b"],
+          "createdDateTime": "2026-06-01T11:15:19.9359889Z", "lastModifiedDateTime": "2026-06-01T11:15:20.0614375Z",
+          "bodyLastModifiedDateTime": "2026-06-01T11:15:20Z",
+          "body": {"content": "Use the blue can.\r\nTwice a week.", "contentType": "text"},
+          "checklistItems": [
+            {"id": "s1", "displayName": "Kitchen", "isChecked": false, "createdDateTime": "2026-06-01T11:16:00Z"},
+            {"id": "s2", "displayName": "Hall", "isChecked": true, "createdDateTime": "2026-06-01T11:17:00Z", "checkedDateTime": "2026-06-02T08:00:00Z"},
+            {"id": "s3", "displayName": "Bedroom", "isChecked": false, "createdDateTime": "2026-06-01T11:18:00Z"}
+          ]
+        },
+        {
+          "id": "star", "title": "Call the plumber", "status": "inProgress", "importance": "high", "hasAttachments": true,
+          "createdDateTime": "2026-06-03T10:00:00.0000000Z",
+          "isReminderOn": true, "reminderDateTime": {"dateTime": "2026-07-08T16:30:00.0000000", "timeZone": "UTC"},
+          "dueDateTime": {"dateTime": "2026-07-10T00:00:00.0000000", "timeZone": "UTC"},
+          "linkedResources": [{"id": "r", "applicationName": "Mail", "webUrl": "https://mail.example.com/1"}]
+        },
+        {
+          "id": "done", "title": "Buy stamps", "status": "completed", "importance": "normal",
+          "createdDateTime": "2026-05-01T10:00:00Z",
+          "completedDateTime": {"dateTime": "2026-05-03T00:00:00.0000000", "timeZone": "UTC"},
+          "recurrence": {"pattern": {"type": "relativeYearly", "interval": 1}, "range": {"type": "noEnd"}},
+          "checklistItems": [
+            {"id": "s1", "displayName": "Find the shop", "isChecked": true, "checkedDateTime": "2026-05-02T09:00:00Z"},
+            {"id": "s2", "displayName": "Pay", "isChecked": false}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L-home", "displayName": "Home", "isOwner": true, "isShared": true, "wellknownListName": "none",
+      "tasks": [
+        {
+          "id": "weekly", "title": "Bins out", "status": "notStarted", "importance": "normal",
+          "createdDateTime": "2026-06-05T10:00:00Z",
+          "dueDateTime": {"dateTime": "2026-07-06T00:00:00.0000000", "timeZone": "UTC"},
+          "isReminderOn": true, "reminderDateTime": {"dateTime": "2026-07-05T18:00:00.0000000", "timeZone": "UTC"},
+          "body": {"content": "<p>Both bins</p>", "contentType": "html"},
+          "recurrence": {
+            "pattern": {"type": "weekly", "interval": 1, "month": 0, "dayOfMonth": 0, "daysOfWeek": ["monday"], "firstDayOfWeek": "sunday", "index": "first"},
+            "range": {"type": "noEnd", "startDate": "2026-07-06", "endDate": "0001-01-01", "recurrenceTimeZone": "UTC", "numberOfOccurrences": 0}
+          },
+          "checklistItems": [
+            {"id": "s1", "displayName": "Paper", "isChecked": true},
+            {"id": "s2", "displayName": "Glass", "isChecked": false}
+          ]
+        },
+        {
+          "id": "yearly", "title": "Thanksgiving", "status": "notStarted", "somethingNew": 7,
+          "createdDateTime": "2026-06-04T10:00:00Z",
+          "dueDateTime": {"dateTime": "2026-11-26T00:00:00.0000000", "timeZone": "UTC"},
+          "recurrence": {
+            "pattern": {"type": "relativeYearly", "interval": 1, "month": 11, "daysOfWeek": ["thursday"], "index": "fourth"},
+            "range": {"type": "noEnd", "startDate": "2026-11-26"}
+          }
+        }
+      ]
+    },
+    {"id": "L-empty", "displayName": "Someday", "wellknownListName": "none", "tasks": []},
+    {"id": "L-flagged", "displayName": "Flagged email", "wellknownListName": "flaggedEmails", "tasks": []}
+  ]
+}

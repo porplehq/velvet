@@ -2835,6 +2835,26 @@ impl SseDecode for crate::api::types::CommandDto {
                 let mut var_json = <String>::sse_decode(deserializer);
                 return crate::api::types::CommandDto::ImportTaskwarrior { json: var_json };
             }
+            22 => {
+                let mut var_source = <crate::api::types::ImportSourceDto>::sse_decode(deserializer);
+                let mut var_data = <String>::sse_decode(deserializer);
+                let mut var_completed = <bool>::sse_decode(deserializer);
+                return crate::api::types::CommandDto::PreviewImport {
+                    source: var_source,
+                    data: var_data,
+                    completed: var_completed,
+                };
+            }
+            23 => {
+                let mut var_source = <crate::api::types::ImportSourceDto>::sse_decode(deserializer);
+                let mut var_data = <String>::sse_decode(deserializer);
+                let mut var_completed = <bool>::sse_decode(deserializer);
+                return crate::api::types::CommandDto::ImportTasks {
+                    source: var_source,
+                    data: var_data,
+                    completed: var_completed,
+                };
+            }
             _ => {
                 unimplemented!("");
             }
@@ -2882,6 +2902,11 @@ impl SseDecode for crate::api::types::CommandOutputDto {
                 let mut var_field0 =
                     <crate::api::types::TwImportPreviewDto>::sse_decode(deserializer);
                 return crate::api::types::CommandOutputDto::TwPreview(var_field0);
+            }
+            9 => {
+                let mut var_field0 =
+                    <crate::api::types::ImportSummaryDto>::sse_decode(deserializer);
+                return crate::api::types::CommandOutputDto::Imported(var_field0);
             }
             _ => {
                 unimplemented!("");
@@ -3000,6 +3025,41 @@ impl SseDecode for i8 {
     }
 }
 
+impl SseDecode for crate::api::types::ImportNoteDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <crate::api::types::ImportNoteKindDto>::sse_decode(deserializer);
+        let mut var_items = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::types::ImportNoteDto {
+            kind: var_kind,
+            items: var_items,
+        };
+    }
+}
+
+impl SseDecode for crate::api::types::ImportNoteKindDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::types::ImportNoteKindDto::Repeat,
+            1 => crate::api::types::ImportNoteKindDto::Deadline,
+            2 => crate::api::types::ImportNoteKindDto::Date,
+            3 => crate::api::types::ImportNoteKindDto::Reminder,
+            4 => crate::api::types::ImportNoteKindDto::StartDate,
+            5 => crate::api::types::ImportNoteKindDto::Status,
+            6 => crate::api::types::ImportNoteKindDto::SubtasksInDetails,
+            7 => crate::api::types::ImportNoteKindDto::NewSubtasks,
+            8 => crate::api::types::ImportNoteKindDto::Attachments,
+            9 => crate::api::types::ImportNoteKindDto::Links,
+            10 => crate::api::types::ImportNoteKindDto::Tags,
+            11 => crate::api::types::ImportNoteKindDto::SharedLists,
+            12 => crate::api::types::ImportNoteKindDto::UnknownFields,
+            _ => unreachable!("Invalid variant for ImportNoteKindDto: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::types::ImportReportDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3014,6 +3074,37 @@ impl SseDecode for crate::api::types::ImportReportDto {
             tasks_updated: var_tasksUpdated,
             skipped: var_skipped,
             repeats: var_repeats,
+        };
+    }
+}
+
+impl SseDecode for crate::api::types::ImportSourceDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::types::ImportSourceDto::MicrosoftToDo,
+            _ => unreachable!("Invalid variant for ImportSourceDto: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::types::ImportSummaryDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_tasks = <u32>::sse_decode(deserializer);
+        let mut var_lists = <u32>::sse_decode(deserializer);
+        let mut var_listsCreated = <u32>::sse_decode(deserializer);
+        let mut var_alreadyPresent = <u32>::sse_decode(deserializer);
+        let mut var_completedLeftOut = <u32>::sse_decode(deserializer);
+        let mut var_notes = <Vec<crate::api::types::ImportNoteDto>>::sse_decode(deserializer);
+        return crate::api::types::ImportSummaryDto {
+            tasks: var_tasks,
+            lists: var_lists,
+            lists_created: var_listsCreated,
+            already_present: var_alreadyPresent,
+            completed_left_out: var_completedLeftOut,
+            notes: var_notes,
         };
     }
 }
@@ -3157,6 +3248,18 @@ impl SseDecode for Vec<crate::api::types::FireNowDto> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::types::FireNowDto>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::types::ImportNoteDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::types::ImportNoteDto>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -4810,6 +4913,28 @@ impl flutter_rust_bridge::IntoDart for crate::api::types::CommandDto {
             crate::api::types::CommandDto::ImportTaskwarrior { json } => {
                 [21.into_dart(), json.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::types::CommandDto::PreviewImport {
+                source,
+                data,
+                completed,
+            } => [
+                22.into_dart(),
+                source.into_into_dart().into_dart(),
+                data.into_into_dart().into_dart(),
+                completed.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::types::CommandDto::ImportTasks {
+                source,
+                data,
+                completed,
+            } => [
+                23.into_dart(),
+                source.into_into_dart().into_dart(),
+                data.into_into_dart().into_dart(),
+                completed.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -4852,6 +4977,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::types::CommandOutputDto {
             }
             crate::api::types::CommandOutputDto::TwPreview(field0) => {
                 [8.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::types::CommandOutputDto::Imported(field0) => {
+                [9.into_dart(), field0.into_into_dart().into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -4967,6 +5095,59 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::types::HeadingDto>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::types::ImportNoteDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.kind.into_into_dart().into_dart(),
+            self.items.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::types::ImportNoteDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::types::ImportNoteDto>
+    for crate::api::types::ImportNoteDto
+{
+    fn into_into_dart(self) -> crate::api::types::ImportNoteDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::types::ImportNoteKindDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Repeat => 0.into_dart(),
+            Self::Deadline => 1.into_dart(),
+            Self::Date => 2.into_dart(),
+            Self::Reminder => 3.into_dart(),
+            Self::StartDate => 4.into_dart(),
+            Self::Status => 5.into_dart(),
+            Self::SubtasksInDetails => 6.into_dart(),
+            Self::NewSubtasks => 7.into_dart(),
+            Self::Attachments => 8.into_dart(),
+            Self::Links => 9.into_dart(),
+            Self::Tags => 10.into_dart(),
+            Self::SharedLists => 11.into_dart(),
+            Self::UnknownFields => 12.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::types::ImportNoteKindDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::types::ImportNoteKindDto>
+    for crate::api::types::ImportNoteKindDto
+{
+    fn into_into_dart(self) -> crate::api::types::ImportNoteKindDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::types::ImportReportDto {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -4987,6 +5168,51 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::types::ImportReportDto>
     for crate::api::types::ImportReportDto
 {
     fn into_into_dart(self) -> crate::api::types::ImportReportDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::types::ImportSourceDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::MicrosoftToDo => 0.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::types::ImportSourceDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::types::ImportSourceDto>
+    for crate::api::types::ImportSourceDto
+{
+    fn into_into_dart(self) -> crate::api::types::ImportSourceDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::types::ImportSummaryDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.tasks.into_into_dart().into_dart(),
+            self.lists.into_into_dart().into_dart(),
+            self.lists_created.into_into_dart().into_dart(),
+            self.already_present.into_into_dart().into_dart(),
+            self.completed_left_out.into_into_dart().into_dart(),
+            self.notes.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::types::ImportSummaryDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::types::ImportSummaryDto>
+    for crate::api::types::ImportSummaryDto
+{
+    fn into_into_dart(self) -> crate::api::types::ImportSummaryDto {
         self
     }
 }
@@ -6521,6 +6747,26 @@ impl SseEncode for crate::api::types::CommandDto {
                 <i32>::sse_encode(21, serializer);
                 <String>::sse_encode(json, serializer);
             }
+            crate::api::types::CommandDto::PreviewImport {
+                source,
+                data,
+                completed,
+            } => {
+                <i32>::sse_encode(22, serializer);
+                <crate::api::types::ImportSourceDto>::sse_encode(source, serializer);
+                <String>::sse_encode(data, serializer);
+                <bool>::sse_encode(completed, serializer);
+            }
+            crate::api::types::CommandDto::ImportTasks {
+                source,
+                data,
+                completed,
+            } => {
+                <i32>::sse_encode(23, serializer);
+                <crate::api::types::ImportSourceDto>::sse_encode(source, serializer);
+                <String>::sse_encode(data, serializer);
+                <bool>::sse_encode(completed, serializer);
+            }
             _ => {
                 unimplemented!("");
             }
@@ -6566,6 +6812,10 @@ impl SseEncode for crate::api::types::CommandOutputDto {
             crate::api::types::CommandOutputDto::TwPreview(field0) => {
                 <i32>::sse_encode(8, serializer);
                 <crate::api::types::TwImportPreviewDto>::sse_encode(field0, serializer);
+            }
+            crate::api::types::CommandOutputDto::Imported(field0) => {
+                <i32>::sse_encode(9, serializer);
+                <crate::api::types::ImportSummaryDto>::sse_encode(field0, serializer);
             }
             _ => {
                 unimplemented!("");
@@ -6679,6 +6929,41 @@ impl SseEncode for i8 {
     }
 }
 
+impl SseEncode for crate::api::types::ImportNoteDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::types::ImportNoteKindDto>::sse_encode(self.kind, serializer);
+        <Vec<String>>::sse_encode(self.items, serializer);
+    }
+}
+
+impl SseEncode for crate::api::types::ImportNoteKindDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::types::ImportNoteKindDto::Repeat => 0,
+                crate::api::types::ImportNoteKindDto::Deadline => 1,
+                crate::api::types::ImportNoteKindDto::Date => 2,
+                crate::api::types::ImportNoteKindDto::Reminder => 3,
+                crate::api::types::ImportNoteKindDto::StartDate => 4,
+                crate::api::types::ImportNoteKindDto::Status => 5,
+                crate::api::types::ImportNoteKindDto::SubtasksInDetails => 6,
+                crate::api::types::ImportNoteKindDto::NewSubtasks => 7,
+                crate::api::types::ImportNoteKindDto::Attachments => 8,
+                crate::api::types::ImportNoteKindDto::Links => 9,
+                crate::api::types::ImportNoteKindDto::Tags => 10,
+                crate::api::types::ImportNoteKindDto::SharedLists => 11,
+                crate::api::types::ImportNoteKindDto::UnknownFields => 12,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::types::ImportReportDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6687,6 +6972,33 @@ impl SseEncode for crate::api::types::ImportReportDto {
         <u32>::sse_encode(self.tasks_updated, serializer);
         <u32>::sse_encode(self.skipped, serializer);
         <Vec<String>>::sse_encode(self.repeats, serializer);
+    }
+}
+
+impl SseEncode for crate::api::types::ImportSourceDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::types::ImportSourceDto::MicrosoftToDo => 0,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::types::ImportSummaryDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.tasks, serializer);
+        <u32>::sse_encode(self.lists, serializer);
+        <u32>::sse_encode(self.lists_created, serializer);
+        <u32>::sse_encode(self.already_present, serializer);
+        <u32>::sse_encode(self.completed_left_out, serializer);
+        <Vec<crate::api::types::ImportNoteDto>>::sse_encode(self.notes, serializer);
     }
 }
 
@@ -6814,6 +7126,16 @@ impl SseEncode for Vec<crate::api::types::FireNowDto> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::types::FireNowDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::types::ImportNoteDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::types::ImportNoteDto>::sse_encode(item, serializer);
         }
     }
 }
