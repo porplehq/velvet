@@ -425,10 +425,14 @@ fn html_to_text(html: &str) -> String {
         // "a < b" is text.
         let is_tag =
             rest[1..].starts_with(|c: char| c.is_ascii_alphabetic() || c == '/' || c == '!');
-        let Some(end) = rest.find('>').filter(|_| is_tag) else {
+        if !is_tag {
             out.push('<');
             rest = &rest[1..];
             continue;
+        }
+        // No tag after this one ends either.
+        let Some(end) = rest.find('>') else {
+            break;
         };
         let tag = &rest[1..end];
         rest = &rest[end + 1..];
@@ -450,9 +454,12 @@ fn html_to_text(html: &str) -> String {
                 }
             }
             "head" | "style" | "script" | "title" => {
-                let close = format!("</{name}");
-                let lower = rest.to_ascii_lowercase();
-                rest = lower.find(&close).map_or("", |at| &rest[at..]);
+                let closes = |at: &usize| {
+                    let tag = rest.get(at + 2..at + 2 + name.len());
+                    tag.is_some_and(|tag| tag.eq_ignore_ascii_case(&name))
+                };
+                let mut ends = rest.match_indices("</").map(|(at, _)| at);
+                rest = ends.find(closes).map_or("", |at| &rest[at..]);
             }
             "a" => href = link(tag).map(|link| (link, out.len())),
             "/a" => {
@@ -502,7 +509,9 @@ fn unescape(s: &str) -> String {
     while let Some(at) = rest.find('&') {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
-        let known = rest.find(';').and_then(|end| {
+        // The longest is "&#x10ffff;".
+        let end = rest.bytes().take(10).position(|b| b == b';');
+        let known = end.and_then(|end| {
             let c = match &rest[1..end] {
                 "amp" => '&',
                 "lt" => '<',
@@ -731,6 +740,9 @@ mod tests {
             ),
             (r#"<a href="javascript:alert(1)">x</a>"#, "x"),
             ("<style>never closed", ""),
+            ("<STYLE>a</b></Style>text", "text"),
+            ("a <b never closed & b", "a <b never closed & b"),
+            ("&#x1F600; &#x10ffff1; &é;", "😀 &#x10ffff1; &é;"),
             ("Größe <i>É</i> <", "Größe É <"),
         ] {
             assert_eq!(html_to_text(html), text, "{html}");

@@ -491,7 +491,19 @@ fn parse() -> Result<Cli, clap::Error> {
     Ok(cli)
 }
 
+/// Windows gives the main thread 1 MB of stack, and a debug build needs about
+/// that much only to read the command line. This is what Linux gives.
+const STACK: usize = 8 << 20;
+
 fn main() {
+    let velvet = std::thread::Builder::new().stack_size(STACK).spawn(start);
+    if velvet.expect("start a thread").join().is_err() {
+        // It has printed its panic; this is the code for one.
+        std::process::exit(101);
+    }
+}
+
+fn start() {
     let cli = match parse() {
         Ok(c) => c,
         Err(e) => {
@@ -1199,45 +1211,7 @@ async fn run_engine(engine: &Engine, dir: &Path, json: bool, cmd: Cmd) -> Result
             completed,
             yes,
         } => {
-            let data = std::fs::read_to_string(&file)
-                .with_context(|| format!("cannot read {}", file.display()))?;
-            let source = match app {
-                ImportApp::MicrosoftToDo => ImportSource::MicrosoftToDo,
-            };
-            let options = ImportOptions { completed };
-            let preview = Command::PreviewImport {
-                source,
-                data: data.clone(),
-                options,
-            };
-            let CommandOutput::Imported(p) = exec(preview).await? else {
-                bail!("unexpected output");
-            };
-            if !json {
-                print_import(&p);
-            }
-            if !yes && p.tasks + p.lists_created > 0 {
-                if !prompt::stdin_is_terminal() {
-                    bail!("Not asking without a terminal. Run again with --yes to import.");
-                }
-                let a = prompt::line(&format!("Add {} tasks? [y/N] ", p.tasks))?;
-                if !matches!(a.to_ascii_lowercase().as_str(), "y" | "yes") {
-                    println!("Nothing imported.");
-                    return Ok(());
-                }
-            }
-            let import = Command::ImportTasks {
-                source,
-                data,
-                options,
-            };
-            let CommandOutput::Imported(done) = exec(import).await? else {
-                bail!("unexpected output");
-            };
-            if json {
-                return print_json(&done);
-            }
-            println!("Added {} tasks.", done.tasks);
+            import(engine, json, app, &file, completed, yes).await?;
         }
         Cmd::Reminders { hours } => {
             let from = Utc::now();
@@ -1476,6 +1450,82 @@ fn resolve_prefix(ids: impl Iterator<Item = TaskId>, arg: &str) -> Result<TaskId
     }
 }
 
+async fn import(
+    engine: &Engine,
+    json: bool,
+    app: ImportApp,
+    file: &Path,
+    completed: bool,
+    yes: bool,
+) -> Result<()> {
+    let data =
+        std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
+    let source = match app {
+        ImportApp::MicrosoftToDo => ImportSource::MicrosoftToDo,
+    };
+    let options = ImportOptions { completed };
+    let preview = Command::PreviewImport {
+        source,
+        data: data.clone(),
+        options,
+    };
+    let CommandOutput::Imported(p) = engine.exec(preview).await? else {
+        bail!("unexpected output");
+    };
+    if !json {
+        print_import(&p);
+    }
+    if !yes && p.tasks + p.lists_created > 0 {
+        if !prompt::stdin_is_terminal() {
+            bail!("Not asking without a terminal. Run again with --yes to import.");
+        }
+        let a = prompt::line(&format!("Add {} tasks? [y/N] ", p.tasks))?;
+        if !matches!(a.to_ascii_lowercase().as_str(), "y" | "yes") {
+            println!("Nothing imported.");
+            return Ok(());
+        }
+    }
+    let import = Command::ImportTasks {
+        source,
+        data,
+        options,
+    };
+    let CommandOutput::Imported(done) = engine.exec(import).await? else {
+        bail!("unexpected output");
+    };
+    if json {
+        return print_json(&done);
+    }
+    println!("Added {} tasks.", done.tasks);
+    Ok(())
+}
+
+/// What an import would do, with everything that doesn't come along.
+fn print_import(p: &ImportSummary) {
+    println!(
+        "{} new tasks in {} lists, {} already here, {} completed left out.",
+        p.tasks, p.lists, p.already_present, p.completed_left_out
+    );
+    for note in &p.notes {
+        let what = match note.kind {
+            ImportNoteKind::Repeat => "Repeats to set up by hand",
+            ImportNoteKind::Deadline => "Deadline left out, as the task repeats",
+            ImportNoteKind::Date => "Date can't be read",
+            ImportNoteKind::Reminder => "Reminder left out",
+            ImportNoteKind::StartDate => "Start date left out",
+            ImportNoteKind::Status => "Imported as open",
+            ImportNoteKind::SubtasksInDetails => "Subtasks put in the details, as the task repeats",
+            ImportNoteKind::NewSubtasks => "New subtasks left out, as the task repeats",
+            ImportNoteKind::Attachments => "Attachments left out",
+            ImportNoteKind::Links => "Links left out",
+            ImportNoteKind::Tags => "Tags left out",
+            ImportNoteKind::SharedLists => "Shared lists, copied",
+            ImportNoteKind::UnknownFields => "Unknown fields left out",
+        };
+        println!("  {what}: {}", note.items.join(", "));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1539,31 +1589,5 @@ mod tests {
         ] {
             assert!(parse_when(bad, tz).is_err(), "{bad}");
         }
-    }
-}
-
-/// What an import would do, with everything that doesn't come along.
-fn print_import(p: &ImportSummary) {
-    println!(
-        "{} new tasks in {} lists, {} already here, {} completed left out.",
-        p.tasks, p.lists, p.already_present, p.completed_left_out
-    );
-    for note in &p.notes {
-        let what = match note.kind {
-            ImportNoteKind::Repeat => "Repeats to set up by hand",
-            ImportNoteKind::Deadline => "Deadline left out, as the task repeats",
-            ImportNoteKind::Date => "Date can't be read",
-            ImportNoteKind::Reminder => "Reminder left out",
-            ImportNoteKind::StartDate => "Start date left out",
-            ImportNoteKind::Status => "Imported as open",
-            ImportNoteKind::SubtasksInDetails => "Subtasks put in the details, as the task repeats",
-            ImportNoteKind::NewSubtasks => "New subtasks left out, as the task repeats",
-            ImportNoteKind::Attachments => "Attachments left out",
-            ImportNoteKind::Links => "Links left out",
-            ImportNoteKind::Tags => "Tags left out",
-            ImportNoteKind::SharedLists => "Shared lists, copied",
-            ImportNoteKind::UnknownFields => "Unknown fields left out",
-        };
-        println!("  {what}: {}", note.items.join(", "));
     }
 }

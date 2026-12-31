@@ -384,3 +384,103 @@ fn spread_keys_go_up_and_stay_short() {
         assert!(keys.iter().all(|k| k.len() < 12), "{after:?}");
     }
 }
+
+#[tokio::test]
+async fn a_list_twice_in_the_file_is_one_list() {
+    let mut s = mem_store(TZ).await;
+    let list = |task: &str| {
+        format!(r#"{{"id":"w","displayName":"Work","tasks":[{{"id":"{task}","title":"{task}"}}]}}"#)
+    };
+    let data = format!(r#"{{"lists":[{},{}]}}"#, list("a"), list("b"));
+    let r = import(&mut s, &data, OPEN).await;
+    assert_eq!((r.tasks, r.lists, r.lists_created), (2, 1, 1));
+    assert_eq!(list_names(&s), ["My Tasks", "Work"]);
+    assert_eq!(titles(&s, &named("Work")).len(), 2);
+}
+
+/// After 180 days only its id and status are left of a deleted list.
+#[tokio::test]
+async fn a_list_deleted_long_ago_stays_away_until_it_has_a_new_task() {
+    use taskchampion::Operation;
+    let mut s = mem_store(TZ).await;
+    let empty = work("");
+    import(&mut s, &empty, OPEN).await;
+    s.delete_list(&named("Work")).await.unwrap();
+    let uuid = Uuid::new_v5(&VELVET_NAMESPACE, b"microsoft-list:w");
+    let data = s.load_data(uuid).await.unwrap().unwrap();
+    let mut ops = s.begin();
+    for (k, v) in data.iter().filter(|(k, _)| *k != "status") {
+        ops.push(Operation::Update {
+            uuid,
+            property: k.clone(),
+            old_value: Some(v.clone()),
+            value: None,
+            timestamp: Utc::now(),
+        });
+    }
+    s.commit(ops).await.unwrap();
+    assert_eq!(import(&mut s, &empty, OPEN).await.lists_created, 0);
+    let r = import(&mut s, &work(r#"{"id":"n","title":"New"}"#), OPEN).await;
+    assert_eq!((r.tasks, r.lists_created), (1, 1));
+    assert_eq!(titles(&s, &named("Work")), ["New"]);
+}
+
+#[tokio::test]
+async fn a_new_step_is_noted_even_if_its_title_is_part_of_the_details() {
+    let task = |steps: &str| {
+        work(&format!(
+            r#"{{"id":"r","title":"Rent","body":{{"content":"Call a plumber"}},
+                "dueDateTime":{{"dateTime":"2026-07-06T00:00:00","timeZone":"UTC"}},
+                "recurrence":{{"pattern":{{"type":"daily","interval":1}}}},"checklistItems":[{steps}]}}"#
+        ))
+    };
+    let mut s = mem_store(TZ).await;
+    let one = r#"{"id":"1","displayName":"Pay"}"#;
+    import(&mut s, &task(one), OPEN).await;
+    assert!(import(&mut s, &task(one), OPEN).await.notes.is_empty());
+    let two = format!(r#"{one},{{"id":"2","displayName":"plumber"}}"#);
+    let r = import(&mut s, &task(&two), OPEN).await;
+    assert_eq!(r.notes, [note(ImportNoteKind::NewSubtasks, &["Rent"])]);
+}
+
+/// Made to be slow: each took time by the square of its length.
+#[tokio::test]
+async fn a_hostile_file_takes_no_longer_than_its_size() {
+    const N: usize = 300_000;
+    let html = |body: String| {
+        let body = serde_json::json!({"content": body, "contentType": "html"});
+        work(&format!(r#"{{"id":"a","body":{body}}}"#))
+    };
+    let many = |f: &dyn Fn(usize) -> String| (0..N / 10).map(f).collect::<Vec<_>>().join(",");
+    let files = [
+        html("<a".repeat(N)),
+        html("<".repeat(N)),
+        html("&".repeat(N)),
+        html("<title></title>".repeat(N / 5)),
+        work(&format!(
+            r#"{{"id":"a",{}}}"#,
+            many(&|i| format!(r#""x{i}":1"#))
+        )),
+        work(&format!(
+            r#"{{"id":"a","categories":[{}]}}"#,
+            many(&|i| format!(r#""{i}""#))
+        )),
+        work(&format!(
+            r#"{{"id":"a","categories":[{}]}}"#,
+            many(&|i| format!(r#""t{i}""#))
+        )),
+        format!(
+            r#"{{"lists":[{}]}}"#,
+            many(&|i| format!(r#"{{"id":"{i}","displayName":"L"}}"#))
+        ),
+    ];
+    for (i, file) in files.iter().enumerate() {
+        let mut s = mem_store(TZ).await;
+        let start = std::time::Instant::now();
+        let source = ImportSource::MicrosoftToDo;
+        s.import_tasks(source, file, OPEN, false).await.unwrap();
+        // Seconds in a debug build; the slow way took minutes.
+        let took = start.elapsed();
+        assert!(took.as_secs() < 20, "file {i}: {took:?}");
+    }
+}

@@ -5,9 +5,14 @@
 //! the other app, so a second import finds what is here already and leaves it
 //! as it is, deleted tasks too. The whole import is one commit.
 //!
+//! Another device may have imported from the same app without a sync since, and
+//! a sync that brings the two together keeps the later change of a field that
+//! they have different values for. So what an import writes has the oldest time
+//! there is: anything done to those tasks here wins.
+//!
 //! Google's import is older and updates tasks instead ([`crate::import_google`]).
 
-use crate::error::{Result, VelvetError};
+use crate::error::Result;
 use crate::import_microsoft;
 use crate::index::Index;
 use crate::keys::{ITER_TYPE_FIXED_PLUS, VELVET_NAMESPACE};
@@ -15,13 +20,13 @@ use crate::model::*;
 use crate::order::key_between;
 use crate::record::{write_list_fields, write_task_fields};
 use crate::store::Store;
-use crate::tags::add_tags;
+use crate::tags::{alphabetical, check_tag};
 use crate::views::{self, my_tasks_norm, norm_with};
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use taskchampion::storage::Storage;
-use taskchampion::{Operations, TaskData};
+use taskchampion::{Operation, Operations, TaskData};
 use uuid::Uuid;
 
 const MAX_NAME_CHARS: usize = 200;
@@ -76,7 +81,7 @@ pub struct ImportNote {
     pub items: Vec<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum ImportNoteKind {
     /// The repeat can't be kept: the task comes along as a one-off.
@@ -158,18 +163,20 @@ impl ImportTask {
 
 /// The notes of an import, by kind.
 #[derive(Default)]
-struct Notes(std::collections::BTreeMap<ImportNoteKind, Vec<String>>);
+struct Notes {
+    items: BTreeMap<ImportNoteKind, Vec<String>>,
+    names: HashSet<(ImportNoteKind, String)>,
+}
 
 impl Notes {
     fn add(&mut self, kind: ImportNoteKind, item: &str) {
-        self.0.entry(kind).or_default().push(item.to_string());
+        self.items.entry(kind).or_default().push(item.to_string());
     }
 
     /// Once for each name.
     fn add_name(&mut self, kind: ImportNoteKind, name: &str) {
-        let names = self.0.entry(kind).or_default();
-        if !names.iter().any(|n| n == name) {
-            names.push(name.to_string());
+        if self.names.insert((kind, name.to_string())) {
+            self.add(kind, name);
         }
     }
 }
@@ -203,6 +210,8 @@ pub(crate) struct ListNames {
     /// In lower case.
     pub taken: HashSet<String>,
     last_order: Option<String>,
+    /// The next number to try for a name that is taken.
+    next: HashMap<String, usize>,
 }
 
 impl ListNames {
@@ -218,6 +227,7 @@ impl ListNames {
                 .filter_map(|l| l.order.clone())
                 .chain(index.meta.my_tasks_order.clone())
                 .max(),
+            next: HashMap::new(),
         }
     }
 }
@@ -267,6 +277,9 @@ impl<S: Storage> Store<S> {
         let mut names = ListNames::new(&index);
         let mut ops = self.begin();
         let mut new: Vec<TaskRecord> = Vec::new();
+        // The lists added so far, as a file can have one twice.
+        let mut added: HashMap<Uuid, ListKey> = HashMap::new();
+        let mut filled: HashSet<Uuid> = HashSet::new();
         for list in &import.lists {
             // The list's own key isn't known until it is clear that it's needed.
             let mut top: Vec<(TaskRecord, Vec<TaskRecord>)> = Vec::new();
@@ -284,8 +297,10 @@ impl<S: Storage> Store<S> {
                             && (h.iter.is_some() || (t.repeat.is_some() && !t.completed))
                     });
                     if let Some(h) = repeats {
+                        let lines: HashSet<&str> = h.details.lines().map(step_title).collect();
                         let new = |s: &&ImportTask| {
-                            !present.contains(&uuid("", &s.id)) && !h.details.contains(&title(s))
+                            !present.contains(&uuid("", &s.id))
+                                && !lines.contains(title(s).as_str())
                         };
                         if subtasks.iter().any(new) {
                             notes.add(ImportNoteKind::NewSubtasks, &h.title);
@@ -350,13 +365,18 @@ impl<S: Storage> Store<S> {
                 ListKey::MyTasks
             } else if let Some(key) = live_list(&index, list_id) {
                 key
-            } else if top.is_empty() && index.lists.contains_key(&list_id) {
+            } else if let Some(key) = added.get(&list_id) {
+                key.clone()
+            } else if top.is_empty() && present.contains(&list_id) {
                 // Deleted here, and nothing new in it.
                 continue;
             } else {
                 out.lists_created += 1;
-                self.add_import_list(&index, &mut names, list_id, &list.name, &mut ops)
-                    .await?
+                let key = self
+                    .add_import_list(&index, &mut names, list_id, &list.name, &mut ops)
+                    .await?;
+                added.insert(list_id, key.clone());
+                key
             };
             for (mut rec, children) in top {
                 rec.list = key.clone();
@@ -366,7 +386,7 @@ impl<S: Storage> Store<S> {
                     new.push(child);
                 }
             }
-            if new.len() > before {
+            if new.len() > before && filled.insert(list_id) {
                 out.lists += 1;
                 if list.shared {
                     notes.add(ImportNoteKind::SharedLists, &list.name);
@@ -377,7 +397,7 @@ impl<S: Storage> Store<S> {
         set_orders(&index, &mut new);
         out.tasks = new.len();
         out.notes = notes
-            .0
+            .items
             .into_iter()
             .map(|(kind, items)| ImportNote { kind, items })
             .collect();
@@ -386,6 +406,7 @@ impl<S: Storage> Store<S> {
                 let mut data = TaskData::create(rec.id.0, &mut ops);
                 write_task_fields(&mut data, rec, None, tz, &mut ops);
             }
+            make_oldest(&mut ops);
             self.commit_import(ops).await?;
         }
         Ok(out)
@@ -409,10 +430,10 @@ impl<S: Storage> Store<S> {
             title
         };
         let mut name = clip_name(base, "");
-        let mut n = 2;
+        let n = names.next.entry(name.to_lowercase()).or_insert(2);
         while names.taken.contains(&name.to_lowercase()) {
             name = clip_name(base, &format!(" ({n})"));
-            n += 1;
+            *n += 1;
         }
         names.taken.insert(name.to_lowercase());
         let order = existing
@@ -426,14 +447,9 @@ impl<S: Storage> Store<S> {
             sort: existing.map_or(SortMode::MyOrder, |r| r.sort),
             deleted: false,
         };
-        match existing {
-            Some(prev) => {
-                let mut data = self
-                    .load_data(uuid)
-                    .await?
-                    .ok_or_else(|| VelvetError::Corrupt(format!("list {uuid} vanished")))?;
-                write_list_fields(&mut data, &rec, Some(prev), ops);
-            }
+        match self.load_data(uuid).await? {
+            // One deleted long ago is there, but no longer known as a list.
+            Some(mut data) => write_list_fields(&mut data, &rec, existing, ops),
             None => {
                 let mut data = TaskData::create(uuid, ops);
                 write_list_fields(&mut data, &rec, None, ops);
@@ -441,6 +457,33 @@ impl<S: Storage> Store<S> {
         }
         Ok(ListKey::Named(name))
     }
+}
+
+/// Gives every field of the records that `ops` create the oldest time. A list
+/// that comes back was deleted here, so that change is one of now.
+fn make_oldest(ops: &mut Operations) {
+    let created = |op: &Operation| match op {
+        Operation::Create { uuid } => Some(*uuid),
+        _ => None,
+    };
+    let created: HashSet<Uuid> = ops.iter().filter_map(created).collect();
+    for op in ops {
+        if let Operation::Update {
+            uuid, timestamp, ..
+        } = op
+            && created.contains(uuid)
+        {
+            *timestamp = DateTime::UNIX_EPOCH;
+        }
+    }
+}
+
+/// The subtask in a line that [`with_subtasks`] wrote.
+fn step_title(line: &str) -> &str {
+    ["- [ ] ", "- [x] "]
+        .iter()
+        .find_map(|mark| line.strip_prefix(mark))
+        .unwrap_or(line)
 }
 
 /// The details with the subtasks below them, one on each line.
@@ -495,10 +538,13 @@ fn record(
     let mut tags = Vec::new();
     for name in &t.tags {
         let tag = name.split_whitespace().collect::<Vec<_>>().join("-");
-        if add_tags(&mut tags, vec![tag]).is_err() {
-            notes.add_name(ImportNoteKind::Tags, name);
+        match check_tag(&tag) {
+            Ok(tag) => tags.push(tag),
+            Err(_) => notes.add_name(ImportNoteKind::Tags, name),
         }
     }
+    tags.sort_by(|a, b| alphabetical(a, b));
+    tags.dedup();
     TaskRecord {
         id: TaskId(id),
         title,
