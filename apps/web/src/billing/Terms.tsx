@@ -1,6 +1,6 @@
 import { Alert, Checkbox, FormControl, FormControlLabel, InputLabel, Link, MenuItem, Select } from "@mui/material";
 import type { Plan } from "../core/generated/Plan";
-import { ELSEWHERE, NOT_THERE, type Offer, SELF_HOST, WHERE, countryName } from "./text";
+import { NOT_THERE, type Offer, SELF_HOST, WHERE, countryName, otherCountries } from "./text";
 
 export const NotThere = () => (
   <>
@@ -15,20 +15,20 @@ export const NotThere = () => (
 /** Whether it is sold in `country` ("": not chosen yet). */
 export const isSold = (plan: Plan, country: string) => plan.countries === null || plan.countries.includes(country);
 
-/** Where the person lives, if the plan lists countries. */
+/** Where the person lives, if the plan lists countries: those first, then every other one. */
 export function Country({ plan, value, onChange, disabled = false }: { plan: Plan; value: string; onChange(country: string): void; disabled?: boolean }) {
   if (plan.countries === null) return null;
+  const sold = plan.countries;
   return (
     <>
       <FormControl size="small" fullWidth disabled={disabled}>
         <InputLabel id="billing-country">{WHERE}</InputLabel>
         <Select labelId="billing-country" label={WHERE} value={value} onChange={(e) => onChange(e.target.value)}>
-          {plan.countries.map((c) => (
-            <MenuItem key={c} value={c}>
+          {[...sold, ...otherCountries(sold)].map((c, i) => (
+            <MenuItem key={c} value={c} divider={i === sold.length - 1}>
               {countryName(c)}
             </MenuItem>
           ))}
-          <MenuItem value="other">{ELSEWHERE}</MenuItem>
         </Select>
       </FormControl>
       {!isSold(plan, value) && value !== "" && (

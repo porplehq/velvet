@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Billing } from "../core/generated/Billing";
 import type { Plan } from "../core/generated/Plan";
-import { choiceText, consentText, offerText, statusText } from "./text";
+import { choiceText, consentText, countryName, offerText, otherCountries, statusText } from "./text";
 
 const NOW = new Date(2026, 11, 28, 15).getTime();
 const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime();
@@ -51,6 +51,18 @@ describe("what is offered", () => {
 
   it("keeps what was agreed to within what the server takes", () => {
     for (const interval of ["month", "year"] as const) for (const kind of ["trial", "paid", "free"] as const) expect(consentText(offerText(plan, interval, kind, NOW)).length).toBeLessThanOrEqual(500);
+  });
+});
+
+describe("the countries it isn't sold in", () => {
+  it("are all the others, each with a name, by name", () => {
+    const names = otherCountries(["US"]).map(countryName);
+    expect(names).toHaveLength(249);
+    expect(new Set(names).size).toBe(249);
+    expect(names.filter((n) => /^[A-Z]{2}$/.test(n))).toEqual([]);
+    expect(names).not.toContain("United States");
+    expect(names.slice(0, 3)).toEqual(["Afghanistan", "Åland Islands", "Albania"]);
+    expect(names.at(-1)).toBe("Zimbabwe");
   });
 });
 
