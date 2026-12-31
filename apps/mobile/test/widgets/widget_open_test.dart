@@ -53,6 +53,37 @@ void main() {
     await closeSheet(tester);
   });
 
+  testWidgets('the_list_added_to_is_under_the_sheet', (tester) async {
+    const errands = ListKeyDto.named('Errands');
+    final mine = summary('My Tasks', open: 1);
+    final other = summary('Errands', key: errands, open: 1);
+    final engine = FakeEngineApi()
+      ..listsResult = [mine, other]
+      ..views[mine.key] = view(mine, open: [node(item('Buy milk', id: 'a'))])
+      ..views[errands] = view(
+        other,
+        open: [node(item('Post office', id: 'b'))],
+      );
+    final key = GlobalKey<NavigatorState>();
+    await pumpVelvet(tester, engine, navigatorKey: key);
+    expect(find.text('Buy milk').hitTestable(), findsOneWidget);
+    Future<void> tap(WidgetOpen open) async {
+      unawaited(const TaskActions().openFromWidget(key.currentContext!, open));
+      await tester.pumpAndSettle();
+      await closeSheet(tester);
+    }
+
+    await tap(const OpenAdd(list: errands, pickList: false));
+    expect(find.text('Post office').hitTestable(), findsOneWidget);
+    // The New task widget offers the lists: the one shown stays.
+    await tap(const OpenAdd(list: ListKeyDto.myTasks(), pickList: true));
+    expect(find.text('Post office').hitTestable(), findsOneWidget);
+    await tap(const OpenAdd(list: null, pickList: false));
+    expect(find.text('No starred tasks'), findsOneWidget);
+    await tap(_add);
+    expect(find.text('Buy milk').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('two_taps_open_one_sheet', (tester) async {
     await tapWithTaskOpen(tester, [_add, _add]);
     expect(find.text('Save'), findsOneWidget);

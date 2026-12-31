@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../rust/api/types.dart';
 
 /// The Agenda tab's id.
@@ -15,3 +17,7 @@ String tabIdOf(ListKeyDto? list) => switch (list) {
   ListKeyDto_MyTasks() => 'my',
   ListKeyDto_Named(:final field0) => 'list:$field0',
 };
+
+/// A home tab (its [tabIdOf]) that something outside the home screen asks it to
+/// show. The home screen takes it, and sets it back to null.
+final askedTab = ValueNotifier<String?>(null);
