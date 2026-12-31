@@ -458,7 +458,10 @@ void main() {
 
     await _tapText(tester, 'Set up with a code');
     expect(
-      find.text('Paste the code from Settings → Devices on your other device'),
+      find.text(
+        'On your signed-in device, open Settings → Account and devices → '
+        'Set up another device. Then paste the code here.',
+      ),
       findsOneWidget,
     );
     secret(_codeField);

@@ -1,4 +1,4 @@
-// The words and rules of Settings → Devices: setup-code countdown, token names, scopes, expiry, and the agent's settings.
+// The words and rules of Settings → Account and devices: setup-code countdown, token names, scopes, expiry, and the agent's settings.
 import type { TokenExpiry } from "../engine/rpc";
 import { fullDateTime } from "../lib/dateLabels";
 

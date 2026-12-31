@@ -1293,8 +1293,8 @@ fn local_key(dir: &Path) -> Result<EncryptionKey> {
     }
 }
 
-/// `velvet join [<code>]`: a setup code (from `velvet pair` or Settings →
-/// Devices).
+/// `velvet join [<code>]`: a setup code (from `velvet pair` or
+/// Settings → Account and devices → Set up another device).
 pub async fn join(
     engine: &Engine,
     dir: &Path,

@@ -302,7 +302,7 @@ test("set up with a code from another browser", async ({ freshPage: a }) => {
   const b = await secondBrowser(a);
   try {
     await b.getByRole("button", { name: "Set up with a code" }).click();
-    await expect(b.getByText("Paste the code from Settings → Devices on your other device")).toBeVisible();
+    await expect(b.getByText("On your signed-in device, open Settings → Account and devices → Set up another device. Then paste the code here.")).toBeVisible();
     await b.getByRole("textbox", { name: "Code" }).fill(code);
     await b.getByRole("button", { name: "Continue" }).click();
     await agree(a, code, Number(await b.getByTestId("link-number").innerText()));

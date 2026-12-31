@@ -476,7 +476,7 @@ export function SignInFlow({ start, server: initialServer, email: initialEmail, 
         Set up with a code
       </Typography>
       <Typography color="text.secondary" id="code-help">
-        Paste the code from Settings → Devices on your other device
+        On your signed-in device, open Settings → Account and devices → Set up another device. Then paste the code here.
       </Typography>
       <TextField
         label="Code"

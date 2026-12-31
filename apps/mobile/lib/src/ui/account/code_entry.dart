@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../scope.dart';
 
 /// The help line of the setup code field, as the web's.
-const codeHelp = 'Paste the code from Settings → Devices on your other device';
+const codeHelp =
+    'On your signed-in device, open Settings → Account and devices → '
+    'Set up another device. Then paste the code here.';
 
 /// The text field flags for a secret that is pasted or typed (a key, a setup
 /// code): no autocorrect, suggestions or capitals, so the keyboard learns

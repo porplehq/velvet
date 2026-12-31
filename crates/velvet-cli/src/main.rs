@@ -263,7 +263,7 @@ enum Cmd {
         yes: bool,
     },
     /// Set up this device with a setup code from a signed-in device
-    /// (`velvet pair` there, or Settings → Devices → Set up another device).
+    /// (`velvet pair` there, or Settings → Account and devices → Set up another device).
     /// No password or key to type: choose the number shown on that device.
     Join {
         /// The code. Leave it out (or `-`) to paste it at a hidden prompt:

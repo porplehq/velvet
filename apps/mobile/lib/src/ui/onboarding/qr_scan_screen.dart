@@ -61,8 +61,8 @@ class _QrScanScreenState extends State<QrScanScreen> {
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'Point the camera at the QR code in Settings → Devices on '
-                'your other device.',
+                'On your signed-in device, open Settings → Account and devices → '
+                'Set up another device. Then point the camera at the QR code.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white),
               ),

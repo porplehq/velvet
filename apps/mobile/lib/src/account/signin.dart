@@ -888,8 +888,8 @@ class SignIn {
     );
   }
 
-  /// A setup code (from Settings → Devices on another device). One the core
-  /// refuses throws its error as it is.
+  /// A setup code (from Settings → Account and devices → Set up another device).
+  /// One the core refuses throws its error as it is.
   Future<SignInStep> redeemCode(String code) async {
     final gen = _cancels;
     await _drop();
