@@ -11,7 +11,7 @@ import { usePrefs } from "../state/prefs";
 import { useRun } from "../state/useRun";
 import { Icon } from "./Icon";
 import { findList } from "./route";
-import { RouteLink, useRoute, type Route } from "./routes";
+import { RouteLink, navigate, useRoute, type Route } from "./routes";
 
 export { listId };
 
@@ -58,7 +58,7 @@ const sideName = (d: Record<string, unknown> | undefined) => (d?.type === "sideL
  * The lists, each with its checkbox (shown on the board or not). A list is dragged to another place as the board's cards
  * are (`ListDragFeedback`); the new order shows at once, before the core has it.
  */
-function SidebarLists({ lists, hidden, current, toggle }: { lists: ListSummary[]; hidden: string[]; /** The `listId` of the list whose page shows. */ current: string | null; toggle(key: ListKey): void }) {
+function SidebarLists({ lists, hidden, current, toggle, open }: { lists: ListSummary[]; hidden: string[]; /** The `listId` of the list whose page shows. */ current: string | null; toggle(key: ListKey): void; /** Opens the list's page: what a tap on its row does on a phone. */ open?(name: string): void }) {
   const run = useRun();
   const box = useRef<HTMLElement | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -85,7 +85,7 @@ function SidebarLists({ lists, hidden, current, toggle }: { lists: ListSummary[]
     <DndContext sensors={sensors} onDragEnd={onDragEnd}>
       <Box ref={box} role="list" aria-label="Lists">
         {shown.map((l) => (
-          <SidebarList key={listId(l.key)} list={l} shown={!hidden.includes(listId(l.key))} current={listId(l.key) === current} toggle={toggle} />
+          <SidebarList key={listId(l.key)} list={l} shown={!hidden.includes(listId(l.key))} current={listId(l.key) === current} toggle={toggle} open={open} />
         ))}
       </Box>
       <ListDragFeedback nameOf={sideName} boxes={rows} bounds={() => box.current?.getBoundingClientRect() ?? null} axis="y" />
@@ -93,8 +93,8 @@ function SidebarLists({ lists, hidden, current, toggle }: { lists: ListSummary[]
   );
 }
 
-/** `current`: the list's own page is shown, so the row looks as the current page's link does. A click still ticks it. */
-function SidebarList({ list: l, shown, current, toggle }: { list: ListSummary; shown: boolean; current: boolean; toggle(key: ListKey): void }) {
+/** `current`: the list's own page is shown, so the row looks as the current page's link does. A click still ticks it, unless there is `open`. */
+function SidebarList({ list: l, shown, current, toggle, open }: { list: ListSummary; shown: boolean; current: boolean; toggle(key: ListKey): void; open?(name: string): void }) {
   // Not dnd-kit's `attributes`: the row keeps its role and tab order.
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: `side:${listId(l.key)}`, data: { type: "sideList", key: l.key, name: l.name } });
   return (
@@ -102,7 +102,7 @@ function SidebarList({ list: l, shown, current, toggle }: { list: ListSummary; s
       ref={setNodeRef}
       {...listeners}
       role="listitem"
-      onClick={() => toggle(l.key)}
+      onClick={() => (open ? open(l.name) : toggle(l.key))}
       aria-current={current ? "page" : undefined}
       sx={(t) => ({ ...rowSx, pl: 0.5, cursor: "pointer", gap: 0.5, opacity: isDragging ? 0.25 : 1, ...(current ? selectedSx(t) : {}) })}
     >
@@ -125,7 +125,17 @@ function SidebarList({ list: l, shown, current, toggle }: { list: ListSummary; s
   );
 }
 
-export function Sidebar({ lists, onCreate, onNewList, onEditTags }: { lists: ListSummary[] | undefined; onCreate(): void; onNewList(): void; onEditTags(): void }) {
+type SidebarProps = {
+  lists: ListSummary[] | undefined;
+  /** Drawn over the page, which it goes back to (`onLeave`) once something in it is chosen. A tap on a list opens its page. */
+  phone: boolean;
+  onLeave(): void;
+  onCreate(): void;
+  onNewList(): void;
+  onEditTags(): void;
+};
+
+export function Sidebar({ lists, phone, onLeave, onCreate, onNewList, onEditTags }: SidebarProps) {
   const route = useRoute();
   const [prefs, setPrefs] = usePrefs();
   const toggle = (key: ListKey) => {
@@ -137,10 +147,24 @@ export function Sidebar({ lists, onCreate, onNewList, onEditTags }: { lists: Lis
   const found = route.page === "list" && lists ? findList(lists, route.name) : undefined;
   const currentList = found ? listId(found.key) : null;
 
+  const leaveTo = (go: () => void) => () => {
+    onLeave();
+    go();
+  };
+  const openList = (name: string) => leaveTo(() => navigate({ page: "list", name }))();
+
   return (
-    <Box component="nav" aria-label="Sidebar" sx={{ width: 256, flexShrink: 0, pl: 1, pr: 1, pt: 0.5, overflowY: "auto" }}>
+    <Box
+      component="nav"
+      aria-label="Sidebar"
+      // A link to the page already shown goes back to it too.
+      onClick={(e) => {
+        if ((e.target as Element).closest("a")) onLeave();
+      }}
+      sx={{ width: 256, flexShrink: 0, pl: 1, pr: 1, pt: 0.5, overflowY: "auto" }}
+    >
       <ButtonBase
-        onClick={onCreate}
+        onClick={leaveTo(onCreate)}
         sx={(t) => ({
           width: 116,
           height: 56,
@@ -176,13 +200,13 @@ export function Sidebar({ lists, onCreate, onNewList, onEditTags }: { lists: Lis
         </IconButton>
       </Box>
 
-      {prefs.listsOpen && lists && <SidebarLists lists={lists} hidden={prefs.hiddenLists} current={currentList} toggle={toggle} />}
+      {prefs.listsOpen && lists && <SidebarLists lists={lists} hidden={prefs.hiddenLists} current={currentList} toggle={toggle} open={phone ? openList : undefined} />}
 
-      <ButtonBase onClick={onNewList} sx={{ ...rowSx, justifyContent: "flex-start", mt: 0.5, color: "text.primary" }}>
+      <ButtonBase onClick={leaveTo(onNewList)} sx={{ ...rowSx, justifyContent: "flex-start", mt: 0.5, color: "text.primary" }}>
         <Icon name="add" size={20} />
         Create new list
       </ButtonBase>
-      <ButtonBase onClick={onEditTags} sx={{ ...rowSx, justifyContent: "flex-start", color: "text.primary" }}>
+      <ButtonBase onClick={leaveTo(onEditTags)} sx={{ ...rowSx, justifyContent: "flex-start", color: "text.primary" }}>
         <Icon name="tag" size={20} />
         Edit tags
       </ButtonBase>

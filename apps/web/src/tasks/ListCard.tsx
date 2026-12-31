@@ -108,9 +108,11 @@ export const ListCard = memo(function ListCard(props: Props) {
       sx={(t) => ({
         position: "relative",
         // Google's card: shares the row's width between 300 and 680 px, all cards alike.
-        flex: "1 1 680px",
-        minWidth: 300,
+        // On a phone, one card at a time (see `Board`); a list's own page has the whole width.
+        flex: { xs: page ? "1 1 100%" : "0 0 calc(100% - 28px)", sm: "1 1 680px" },
+        minWidth: { xs: 0, sm: 300 },
         maxWidth: 680,
+        scrollSnapAlign: { xs: "center", sm: "none" },
         mx: "4px",
         mb: "4px",
         bgcolor: t.custom.card,

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Box, Button, CssBaseline, ThemeProvider, useMediaQuery } from "@mui/material";
+import { Alert, Box, Button, CssBaseline, Drawer, ThemeProvider, useMediaQuery, type Theme } from "@mui/material";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import type { EngineClient } from "../engine/client";
@@ -142,11 +142,26 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
     snack("List created");
   };
   const openCreate = () => setCreateOpenedAt(new Date());
+  // On a phone the sidebar lies over the page, closed until the menu button opens it; whether it is open isn't kept.
+  const phone = useMediaQuery((t: Theme) => t.breakpoints.down("sm"));
+  const [menuOpen, setMenuOpen] = useState(false);
+  if (!phone && menuOpen) setMenuOpen(false);
+  const closeMenu = () => setMenuOpen(false);
+  const sidebar = (
+    <Sidebar
+      lists={lists}
+      phone={phone}
+      onLeave={closeMenu}
+      onCreate={openCreate}
+      onNewList={() => setCreatingList(true)}
+      onEditTags={() => setEditingTags(true)}
+    />
+  );
 
   return (
-    <Box sx={{ height: "100vh", display: "flex", flexDirection: "column" }}>
+    <Box sx={{ height: "100vh", "@supports (height: 100dvh)": { height: "100dvh" }, display: "flex", flexDirection: "column" }}>
       <GlobalShortcuts onCreate={openCreate} onNewList={() => setCreatingList(true)} onShortcuts={() => setShortcuts(true)} />
-      <TopBar route={route} lists={lists ?? []} onMenu={onMenu} onShortcuts={() => setShortcuts(true)} onSettings={() => setSettings(true)} versionsDiffer={serverVersion !== null && serverVersion !== __VELVET_VERSION__} />
+      <TopBar route={route} lists={lists ?? []} onMenu={phone ? () => setMenuOpen(true) : onMenu} onShortcuts={() => setShortcuts(true)} onSettings={() => setSettings(true)} versionsDiffer={serverVersion !== null && serverVersion !== __VELVET_VERSION__} />
       {failure && <Alert severity="error">{failure.message}</Alert>}
       {updated && (
         <Alert
@@ -162,7 +177,13 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
       )}
       <Reminders />
       <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
-        {sidebarOpen && <Sidebar lists={lists} onCreate={openCreate} onNewList={() => setCreatingList(true)} onEditTags={() => setEditingTags(true)} />}
+        {phone ? (
+          <Drawer open={menuOpen} onClose={closeMenu}>
+            {sidebar}
+          </Drawer>
+        ) : (
+          sidebarOpen && sidebar
+        )}
         <Board route={route} lists={lists} />
       </Box>
       <CreateDialog open={createOpenedAt !== null} lists={lists ?? []} now={createOpenedAt ?? new Date()} tz={localTz()} onClose={() => setCreateOpenedAt(null)} />

@@ -377,7 +377,8 @@ export async function openApp(page: Page, opts: { paired?: boolean } = {}): Prom
   // The engine can be ready before the app has rendered its lists. Until then the sidebar is still growing (its
   // "Create new list" button moves down when the rows arrive, so a click can miss it) and the board is a placeholder
   // that is replaced by the real one: wait for both.
-  await page.getByRole("navigation", { name: "Sidebar" }).getByRole("listitem").first().waitFor();
+  // On a phone the sidebar is closed.
+  if ((page.viewportSize()?.width ?? 1280) >= 600) await page.getByRole("navigation", { name: "Sidebar" }).getByRole("listitem").first().waitFor();
   await page.getByTestId("list-card").first().waitFor();
 }
 
