@@ -371,12 +371,14 @@ for (const closed of [false, true])
     await expect(page.getByLabel("Invite code")).toHaveCount(0);
     await expect(page.getByLabel("Server")).toHaveCount(0);
     await expect(page.getByText("Free. No card needed.")).toBeVisible();
-    await page.getByRole("checkbox").check();
+    await page.getByRole("checkbox", { name: "I agree to the" }).check();
     await expect(create).toBeDisabled();
     await liveIn(page, "Canada");
     await expect(page.getByRole("link", { name: "self-host Velvet" })).toBeVisible();
     await expect(create).toBeDisabled();
     await liveIn(page, "United States");
+    await expect(create).toBeDisabled();
+    await page.getByRole("checkbox", { name: "I'm 16 or older." }).check();
     await create.click();
     await page.getByRole("checkbox", { name: "I've saved them" }).check();
     expect(sent).toEqual([{ code: "FRIENDS-26", consent: "Free. No card needed. Start now. I agree to the terms and refund policy.", country: "US" }]);

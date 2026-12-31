@@ -734,6 +734,31 @@ void main() {
     );
   });
 
+  testWidgets('a server that sells sync asks for the age first', (
+    tester,
+  ) async {
+    final engine = _engine()
+      ..serverInfoResult = const ServerInfoDto(
+        signup: 'open',
+        smtp: true,
+        emailConfirmation: true,
+        version: 't',
+        push: false,
+        billing: true,
+      );
+    await pumpVelvet(
+      tester,
+      engine,
+      mode: DeviceMode.welcome,
+      serverUrl: _server,
+    );
+    await _tapText(tester, 'Create account');
+    await _fill(tester);
+    expect(_enabled(tester, _submit), isFalse);
+    await _tapText(tester, "I'm 16 or older.");
+    expect(_enabled(tester, _submit), isTrue);
+  });
+
   testWidgets('signup with confirmation waits for the address', (tester) async {
     final engine = _engine()
       ..serverInfoResult = const ServerInfoDto(

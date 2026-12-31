@@ -128,6 +128,9 @@ class _SignInFlowState extends State<SignInFlow> {
   /// A step the machine waits at, or [UnconfirmedStep]; null on a form.
   SignInStep? _step;
   bool _busy = false;
+
+  /// "I'm 16 or older." Not sent or kept.
+  bool _ofAge = false;
   String? _error;
 
   /// The account that was refused for want of a subscription.
@@ -487,9 +490,13 @@ class _SignInFlowState extends State<SignInFlow> {
     final known = _known;
     final closed = known?.signup == 'closed';
     final email = _email.text.trim();
+    // The terms of who sells sync ask for it; whoever runs their own server
+    // decides for themselves.
+    final askAge = known?.billing ?? false;
     final canSubmit =
         !_busy &&
         !closed &&
+        (_ofAge || !askAge) &&
         email.isNotEmpty &&
         longEnough(_password.text) &&
         _repeated.text == _password.text;
@@ -530,6 +537,15 @@ class _SignInFlowState extends State<SignInFlow> {
           ),
         ),
       ],
+      if (askAge)
+        CheckboxListTile(
+          key: const ValueKey('signin-of-age'),
+          value: _ofAge,
+          onChanged: _busy ? null : (v) => setState(() => _ofAge = v ?? false),
+          title: const Text("I'm 16 or older."),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+        ),
       ..._feedback('Creating your account…'),
       _buttons(
         FilledButton(

@@ -1099,6 +1099,9 @@ class ServerInfoDto {
   final bool push;
   final String? vapidPublicKey;
 
+  /// Whether it sells sync.
+  final bool billing;
+
   const ServerInfoDto({
     required this.signup,
     required this.smtp,
@@ -1106,6 +1109,7 @@ class ServerInfoDto {
     required this.version,
     required this.push,
     this.vapidPublicKey,
+    this.billing = false,
   });
 
   @override
@@ -1115,7 +1119,8 @@ class ServerInfoDto {
       emailConfirmation.hashCode ^
       version.hashCode ^
       push.hashCode ^
-      vapidPublicKey.hashCode;
+      vapidPublicKey.hashCode ^
+      billing.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1127,7 +1132,8 @@ class ServerInfoDto {
           emailConfirmation == other.emailConfirmation &&
           version == other.version &&
           push == other.push &&
-          vapidPublicKey == other.vapidPublicKey;
+          vapidPublicKey == other.vapidPublicKey &&
+          billing == other.billing;
 }
 
 /// What a server holds for an account ([`velvet_core::sync::probe`]).
