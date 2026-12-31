@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { Command } from "../src/core/generated/Command";
 import type { CommandOutput } from "../src/core/generated/CommandOutput";
 import { expect, openApp, velvetAdmin, routeSync, signUp, syncTarget, test, writeSettings } from "./fixtures";
@@ -67,12 +67,19 @@ test("settings shows sync status and syncs now", async ({ freshPage: page }) => 
   await expect(dialog.getByText(/^Synced /)).toBeVisible();
 });
 
+/** Settings, "Import from another app". */
+async function openImport(page: Page): Promise<Locator> {
+  await (await openSettings(page)).getByRole("button", { name: "Import from another app" }).click();
+  return importDialog(page);
+}
+const importDialog = (page: Page) => page.getByRole("dialog", { name: /^Import from / });
+
 test("import synthetic takeout", async ({ freshPage: page }) => {
   await openApp(page);
-  const dialog = await openSettings(page);
+  const dialog = await openImport(page);
   await dialog.getByLabel("Google Tasks export file").setInputFiles(path.join(import.meta.dirname, "fixtures", "takeout.json"));
   await expect(dialog.getByTestId("import-report")).toHaveText("1 list created, 5 tasks created, 0 tasks updated, 1 skipped");
-  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("navigation", { name: "Sidebar" }).getByText("Imported Extras")).toBeVisible();
   await expect(page.getByTestId("task-title").filter({ hasText: "Imported alpha" })).toBeVisible();
   await expect(page.getByTestId("task-title").filter({ hasText: "Imported delta" })).toBeVisible();
@@ -80,7 +87,7 @@ test("import synthetic takeout", async ({ freshPage: page }) => {
 
 test("import shows an error for a bad file", async ({ freshPage: page }) => {
   await openApp(page);
-  const dialog = await openSettings(page);
+  const dialog = await openImport(page);
   await dialog.getByLabel("Google Tasks export file").setInputFiles({ name: "bad.json", mimeType: "application/json", buffer: Buffer.from("not json") });
   await expect(dialog.getByRole("alert")).toBeVisible();
   await expect(dialog.getByTestId("import-report")).toHaveCount(0);
@@ -89,13 +96,56 @@ test("import shows an error for a bad file", async ({ freshPage: page }) => {
 test("importing json that is not a takeout shows an error and imports nothing", async ({ freshPage: page }) => {
   await openApp(page);
   const before = await page.evaluate(() => window.__velvet!.call<{ open: unknown[] }>({ op: "listView", key: "MyTasks" }));
-  const dialog = await openSettings(page);
+  const dialog = await openImport(page);
   await dialog.getByLabel("Google Tasks export file").setInputFiles({ name: "other.json", mimeType: "application/json", buffer: Buffer.from("{}") });
   await expect(dialog.getByRole("alert")).toBeVisible();
   await expect(dialog.getByTestId("import-report")).toHaveCount(0);
   const after = await page.evaluate(() => window.__velvet!.call<{ open: unknown[] }>({ op: "listView", key: "MyTasks" }));
   expect(after.open).toEqual(before.open);
   expect(await page.evaluate(() => window.__velvet!.call<unknown[]>({ op: "lists" }))).toHaveLength(1);
+});
+
+const microsoftFile = path.resolve(import.meta.dirname, "../../../crates/velvet-core/tests/fixtures/microsoft_todo_small.json");
+
+test("Microsoft To Do: the preview says what comes over, then the tasks are there, and a second import adds nothing", async ({ freshPage: page }) => {
+  await openApp(page);
+  // Nothing here yet: the empty list offers it.
+  await page.getByTestId("empty-state").getByRole("button", { name: "Import from another app" }).click();
+  const dialog = importDialog(page);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), dialog.getByRole("button", { name: /^Microsoft To Do/ }).press("Enter")]);
+  await chooser.setFiles(microsoftFile);
+  await expect(dialog.getByTestId("import-preview")).toHaveText("6 tasks in 2 lists.");
+  await expect(dialog.getByTestId("import-notes")).toContainText("Repeats to set up by hand: Thanksgiving");
+  await expect(page.getByTestId("empty-state")).toBeVisible();
+
+  const completed = dialog.getByRole("checkbox", { name: "Completed tasks too (4)" });
+  await completed.check();
+  await expect(dialog.getByTestId("import-preview")).toHaveText("10 tasks in 2 lists.");
+  await completed.uncheck();
+  await expect(dialog.getByTestId("import-preview")).toHaveText("6 tasks in 2 lists.");
+
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(dialog.getByTestId("import-added")).toHaveText("Added 6 tasks");
+  await expect(dialog.getByTestId("import-notes")).toContainText("Repeats to set up by hand: Thanksgiving");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("task-title").filter({ hasText: "Water the ferns" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Sidebar" }).getByText("Home", { exact: true })).toBeVisible();
+
+  const again = await openImport(page);
+  await again.getByLabel("Microsoft To Do export file").setInputFiles(microsoftFile);
+  await expect(again.getByTestId("import-preview")).toHaveText("Nothing new. 8 already here.");
+  await expect(again.getByRole("button", { name: "Import", exact: true })).toBeDisabled();
+});
+
+test("a file that isn't from Microsoft To Do shows an error, and another can be chosen", async ({ freshPage: page }) => {
+  await openApp(page);
+  const dialog = await openImport(page);
+  const file = dialog.getByLabel("Microsoft To Do export file");
+  await file.setInputFiles({ name: "bad.json", mimeType: "application/json", buffer: Buffer.from("not json") });
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await file.setInputFiles(microsoftFile);
+  await expect(dialog.getByTestId("import-preview")).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
 });
 
 test("export downloads json", async ({ freshPage: page }) => {
@@ -123,21 +173,19 @@ test("Taskwarrior JSON exports and imports into a fresh profile with the counts 
   const context = await browser.newContext();
   const other = await context.newPage();
   await openApp(other);
-  const d2 = await openSettings(other);
+  const d2 = await openImport(other);
   await d2.getByLabel("Taskwarrior export file").setInputFiles({ name: "tw.json", mimeType: "application/json", buffer: Buffer.from(text) });
-  const preview = other.getByRole("dialog", { name: "Import Taskwarrior JSON" });
-  await expect(preview.getByTestId("tw-preview")).toHaveText("1 new, 0 already here, 0 unreadable");
-  await preview.getByRole("button", { name: "Import" }).click();
+  await expect(d2.getByTestId("tw-preview")).toHaveText("1 new, 0 already here, 0 unreadable");
+  await d2.getByRole("button", { name: "Import", exact: true }).click();
   await expect(d2.getByTestId("import-added")).toHaveText("Added 1 task");
-  await other.keyboard.press("Escape");
+  await d2.getByRole("button", { name: "Close" }).click();
   await expect(other.getByTestId("task-title").filter({ hasText: "Carried task" })).toBeVisible();
 
   // Importing the same file again finds nothing new: Import is off.
-  const d3 = await openSettings(other);
+  const d3 = await openImport(other);
   await d3.getByLabel("Taskwarrior export file").setInputFiles({ name: "tw.json", mimeType: "application/json", buffer: Buffer.from(text) });
-  const again = other.getByRole("dialog", { name: "Import Taskwarrior JSON" });
-  await expect(again.getByTestId("tw-preview")).toHaveText("0 new, 1 already here, 0 unreadable");
-  await expect(again.getByRole("button", { name: "Import" })).toBeDisabled();
+  await expect(d3.getByTestId("tw-preview")).toHaveText("0 new, 1 already here, 0 unreadable");
+  await expect(d3.getByRole("button", { name: "Import", exact: true })).toBeDisabled();
   await context.close();
 });
 

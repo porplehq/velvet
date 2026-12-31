@@ -10,6 +10,7 @@ import { ListNameDialog } from "../dialogs/ListNameDialog";
 import { Reminders } from "../reminders/Reminders";
 import { Welcome } from "../onboarding/Welcome";
 import { LinkPage } from "../account/LinkPage";
+import { ImportDialog, OpenImportContext } from "../settings/ImportDialog";
 import { SettingsDialog } from "../settings/SettingsDialog";
 import { useDeviceMode } from "../state/useDeviceMode";
 import { GlobalShortcuts } from "../keyboard/GlobalShortcuts";
@@ -131,6 +132,11 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
   const [editingTags, setEditingTags] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const openImport = useCallback(() => {
+    setSettings(false);
+    setImporting(true);
+  }, []);
   const { mode } = useDeviceMode();
   const serverVersion = useServerVersion(mode === "synced", settings);
 
@@ -185,13 +191,17 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
         ) : (
           sidebarOpen && sidebar
         )}
-        <Board route={route} lists={lists} />
+        {/* With one list, an empty one means that there is nothing here yet. */}
+        <OpenImportContext.Provider value={lists?.length === 1 ? openImport : null}>
+          <Board route={route} lists={lists} />
+        </OpenImportContext.Provider>
       </Box>
       <CreateDialog open={createOpenedAt !== null} lists={lists ?? []} now={createOpenedAt ?? new Date()} tz={localTz()} onClose={() => setCreateOpenedAt(null)} />
       <ListNameDialog open={creatingList} title="Create new list" onSubmit={createList} onClose={() => setCreatingList(false)} />
       <EditTagsDialog open={editingTags} onClose={() => setEditingTags(false)} />
       <ShortcutsDialog open={shortcuts} onClose={() => setShortcuts(false)} />
-      <SettingsDialog open={settings} onClose={() => setSettings(false)} serverVersion={serverVersion} />
+      <SettingsDialog open={settings} onClose={() => setSettings(false)} onImport={openImport} serverVersion={serverVersion} />
+      <ImportDialog open={importing} onClose={() => setImporting(false)} />
     </Box>
   );
 }

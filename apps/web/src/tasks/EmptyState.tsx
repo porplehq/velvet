@@ -1,4 +1,6 @@
-import { Box, Typography } from "@mui/material";
+import { useContext } from "react";
+import { Box, Button, Typography } from "@mui/material";
+import { OpenImportContext } from "../settings/ImportDialog";
 
 export type EmptyKind = "empty" | "done" | "starred";
 
@@ -37,11 +39,13 @@ function Art({ kind }: { kind: EmptyKind }) {
 
 export function EmptyState({ kind }: { kind: EmptyKind }) {
   const { title, hint } = COPY[kind];
+  const openImport = useContext(OpenImportContext);
   return (
     <Box data-testid="empty-state" sx={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", color: "primary.main", px: 4, py: 5, gap: 1 }}>
       <Art kind={kind} />
       <Typography sx={{ color: "text.primary", fontSize: 16, mt: 1 }}>{title}</Typography>
       <Typography sx={{ color: "text.secondary", fontSize: 13 }}>{hint}</Typography>
+      {kind === "empty" && openImport && <Button onClick={openImport}>Import from another app</Button>}
     </Box>
   );
 }
