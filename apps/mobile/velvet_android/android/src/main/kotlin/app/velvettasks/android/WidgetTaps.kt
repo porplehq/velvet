@@ -11,7 +11,10 @@ object WidgetTaps {
     /** How long a tapped row shows as done before it goes: the app's `Motion.hold`. */
     const val HOLD_MS = 500L
 
-    /** Dart takes seconds. A completion kept for longer shows its row again, as done. */
+    /**
+     * Dart takes seconds. A completion kept for longer shows its row again, as
+     * done, when the widget is next drawn.
+     */
     private const val KEPT_MS = 60_000L
 
     private fun prefs(context: Context) =

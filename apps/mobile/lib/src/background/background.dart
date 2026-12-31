@@ -182,10 +182,11 @@ Future<bool> runSyncTask({
     final ran = await _exclusive(() async {
       final c = await open();
       c.settings.lastBackgroundRun = DateTime.now().millisecondsSinceEpoch;
-      await replayPendingActions(c.engine, c.settings);
-      await c.syncIfSynced();
-      await c.refreshPush();
-      await c.replan();
+      await _replayThen(c, () async {
+        await c.syncIfSynced();
+        await c.refreshPush();
+        await c.replan();
+      });
     });
     if (!ran) debugPrint('background task skipped: a sync is running');
   } on Object catch (e) {
@@ -201,8 +202,7 @@ Future<bool> runReplanTask({
 }) async {
   try {
     final c = await open();
-    await replayPendingActions(c.engine, c.settings);
-    await c.replan();
+    await _replayThen(c, c.replan);
   } on Object catch (e) {
     debugPrint('replan task failed: ${e.runtimeType}');
   }
@@ -229,9 +229,10 @@ Future<void> runPushSync({
       'push sync',
       _exclusive(() async {
         final c = await open();
-        await replayPendingActions(c.engine, c.settings);
-        await c.syncIfSynced();
-        await c.replan();
+        await _replayThen(c, () async {
+          await c.syncIfSynced();
+          await c.replan();
+        });
       }),
       limit,
     );
@@ -303,7 +304,7 @@ Future<bool> runWidgetTap(
   Future<void> Function() syncLater = _syncAfterTap,
 }) async {
   if (payload == null || payload.isEmpty) return true;
-  final c = await _complete(payload, open, loadSettings);
+  final c = await _complete(payload, open, loadSettings, done);
   if (c == null) return true;
   await done(payload);
   if (c.settings.mode != DeviceMode.synced) return true;
@@ -325,14 +326,38 @@ Future<void> _syncAfterTap() => Workmanager().registerOneOffTask(
   existingWorkPolicy: ExistingWorkPolicy.append,
 );
 
+/// Replays the kept actions, then runs [work], which has to replan. Only then are
+/// the taps in a widget [done]: until its data is written again, a row that has
+/// gone would come back.
+Future<void> _replayThen(
+  BackgroundContext c,
+  Future<void> Function() work, [
+  Future<void> Function(String key) done = widgetTapDone,
+]) async {
+  final keys = <String>[];
+  await replayPendingActions(
+    c.engine,
+    c.settings,
+    tapDone: (k) async => keys.add(k),
+  );
+  try {
+    await work();
+  } finally {
+    for (final k in keys) {
+      await done(k);
+    }
+  }
+}
+
 /// Completes and replans, which updates the widgets too: before any sync, which
 /// can take long. Null when the engine didn't open: the completion is then kept
 /// for the next run.
 Future<BackgroundContext?> _complete(
   String payload,
   Future<BackgroundContext> Function() open,
-  Future<AppSettings> Function() loadSettings,
-) async {
+  Future<AppSettings> Function() loadSettings, [
+  Future<void> Function(String key) done = widgetTapDone,
+]) async {
   final BackgroundContext c;
   try {
     c = await open();
@@ -352,13 +377,14 @@ Future<BackgroundContext?> _complete(
     }
     return null;
   }
-  try {
-    await replayPendingActions(c.engine, c.settings);
-    await c.engine.exec(completeCommand(payload));
-  } on Object catch (e) {
-    debugPrint('Mark completed failed: ${e.runtimeType}');
-  }
-  await c.replan();
+  await _replayThen(c, () async {
+    try {
+      await c.engine.exec(completeCommand(payload));
+    } on Object catch (e) {
+      debugPrint('Mark completed failed: ${e.runtimeType}');
+    }
+    await c.replan();
+  }, done);
   return c;
 }
 

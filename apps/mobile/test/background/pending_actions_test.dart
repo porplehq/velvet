@@ -147,6 +147,12 @@ void main() {
       await tap(() async => did.add('sync later'));
       expect(did, ['replan', 'done', 'sync later']);
 
+      // A tap that was kept: its row isn't let back before the replan either.
+      did.clear();
+      await s.addPendingAction('complete:a|5');
+      await tap(() async => did.add('sync later'));
+      expect(did, ['replan', 'done', 'done', 'sync later']);
+
       // It can't be started: synced here.
       did.clear();
       await tap(() async => throw Exception('no plugin'));
