@@ -56,7 +56,7 @@ export default function Privacy() {
 
       <h2>IP addresses and logs</h2>
       <p>
-        Our server holds your IP address in memory for a short time to stop repeated sign-in attempts. The sync software doesn&apos;t write it to its logs. Those logs record
+        Our server holds your IP address in memory for a short time to stop repeated attempts, such as guessing passwords. The sync software doesn&apos;t write it to its logs. Those logs record
         events such as an error or a device connecting, with an internal account number, and we keep them for 30 days.
       </p>
 
@@ -76,7 +76,7 @@ export default function Privacy() {
       <h2>Who helps us run the service</h2>
       <ul>
         <li>
-          <strong>Amazon Web Services</strong> hosts the sync server and its backups in the United States, and sends account emails.
+          <strong>Amazon Web Services</strong> hosts the sync server and its backups in the United States, and sends our emails.
         </li>
         <li>
           <strong>Stripe and Link</strong> handle payments.

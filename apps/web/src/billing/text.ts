@@ -27,6 +27,7 @@ export const WAITING = {
   done: (country: string) => `We'll email you when Velvet Tasks Sync opens in ${country}. Then we'll delete your email.`,
   remove: "Remove my email",
   removed: "Your email is removed.",
+  open: "Velvet Tasks Sync is open in your country now.",
 } as const;
 /** The server sells sync, but only a free link lets new people in. */
 export const COMING_SOON = "Velvet Tasks Sync is coming soon. If you have a free link, open it to sign up.";

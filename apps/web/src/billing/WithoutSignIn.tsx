@@ -12,6 +12,8 @@ function failure(e: unknown): string {
   switch (e instanceof EngineError ? e.code : undefined) {
     case "token_invalid":
       return CANCEL.invalid;
+    case "already_open":
+      return WAITING.open;
     case "mail_failed":
       return WITHDRAW.failed;
     case "bad_request":

@@ -189,7 +189,7 @@ device, or a new `rotate/begin`, clears what it left.
 | `POST billing/cancel`  | the emailed link | `{token}` → `{url}`: Stripe's page to cancel. `400 token_invalid` once the link has expired. |
 | `POST billing/withdraw` | none             | `{name, email}` → `202`, whether or not the address has an account: a withdrawal from the contract. `SUPPORT_EMAIL` gets it by email and `email` gets a receipt with the time; the server keeps nothing, and cancels and refunds nothing. That is for you to do in Stripe, once a reply confirms who sent it: refund the last payment in full, which also cancels, or cancel a free trial. `502 mail_failed` if it couldn't be sent to `SUPPORT_EMAIL`. |
 | `POST billing/waiting` | none              | `{email, country}` → `202`: emails a link that puts the address on the list of who to tell once it is sold in `country`. `400 bad_request` where it already is, or without `BILLING_COUNTRIES`. |
-| `POST billing/waiting/confirm` | the emailed link | `{token}` → `{country}`. Works for `UNCONFIRMED_DAYS`, and once confirmed until the address is deleted. `400 token_invalid`. |
+| `POST billing/waiting/confirm` | the emailed link | `{token}` → `{country}`. Works for `UNCONFIRMED_DAYS`, and once confirmed until the address is deleted. `409 already_open` if it is sold there by now, which deletes the address. `400 token_invalid`. |
 | `POST billing/waiting/remove` | the emailed link | `{token}` → `204`: deletes the address. `400 token_invalid`. |
 
 The `billing` routes are there only with billing on. Then `info` has `"billing": true`, and `me` has

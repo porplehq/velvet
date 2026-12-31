@@ -811,7 +811,7 @@ async fn the_waiting_list_counts_confirmed_addresses_and_forgets_them() {
     invalid(post("waiting/remove", gone).await);
     invalid(confirm(&moved).await);
 
-    // One address gets a few an hour, whoever asks.
+    // One address gets a few a day, whoever asks.
     for _ in 0..3 {
         assert_eq!(ask("ann@example.com", "DE").await, accepted);
     }
@@ -848,9 +848,9 @@ async fn when_it_opens_each_waiting_address_gets_one_email_and_is_deleted() {
         let token = db.add_waiting(email, country, now).await.unwrap();
         db.confirm_waiting(&token, 0, now).await.unwrap().unwrap();
     }
-    // Never confirmed, so never told.
+    // Not confirmed yet, so not told.
     let unproven = db.add_waiting("c@example.com", "DE", now_ms()).await;
-    unproven.unwrap();
+    let unproven = unproven.unwrap();
 
     let run = async |args: &[&str]| admin(b.dir.path(), &b.api, args).await;
     assert_eq!(run(&["waiting"]).await.unwrap(), "DE  1\nFR  1\n");
@@ -866,6 +866,14 @@ async fn when_it_opens_each_waiting_address_gets_one_email_and_is_deleted() {
     assert!(mail.body.contains("1 Main St") && mail.body.contains("/#/billing"));
     assert_eq!(db.waiting_counts().await.unwrap(), [("FR".to_string(), 1)]);
     assert_eq!(server.tell_waiting("DE", "1 Main St").await, Ok((0, 0)));
+    // The link opened only now says so, and the address goes.
+    let body = json!({ "token": unproven });
+    for (status, code) in [(409, "already_open"), (400, "token_invalid")] {
+        let path = "billing/waiting/confirm";
+        let got = call(&b.server, "POST", path, None, body.clone()).await;
+        assert_eq!((got.0, &got.1["error"]), (status, &json!(code)));
+    }
+    assert_eq!(db.waiting_counts().await.unwrap(), [("FR".to_string(), 1)]);
 }
 
 #[tokio::test]

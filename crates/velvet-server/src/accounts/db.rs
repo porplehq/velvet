@@ -1586,11 +1586,14 @@ impl Db {
         .await
     }
 
-    /// Forgets `email` once it was told.
-    pub async fn forget_waiting(&self, email: &str) -> Result<()> {
-        let email = email.to_string();
+    /// Forgets that `email` waits for `country`, once it was told.
+    pub async fn forget_waiting(&self, email: &str, country: &str) -> Result<()> {
+        let (email, country) = (email.to_string(), country.to_string());
         self.run(move |conn| {
-            conn.execute("DELETE FROM waiting WHERE email = ?1", [email])?;
+            conn.execute(
+                "DELETE FROM waiting WHERE email = ?1 AND country = ?2",
+                [email, country],
+            )?;
             Ok(())
         })
         .await

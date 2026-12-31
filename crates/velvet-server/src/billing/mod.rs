@@ -40,6 +40,7 @@ use stripe::{Client, StripeError};
 
 const MINUTE: Duration = Duration::from_secs(60);
 const HOUR: Duration = Duration::from_secs(60 * 60);
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const HOUR_MS: i64 = 60 * 60 * 1000;
 const DAY_MS: i64 = 24 * HOUR_MS;
 /// Most bytes in a webhook's body.
@@ -1191,6 +1192,10 @@ pub(crate) async fn withdraw(State(state): State<Arc<AppState>>, req: Request) -
     Ok(StatusCode::ACCEPTED.into_response())
 }
 
+/// The most emails a day to one address about the waiting list: anyone can type
+/// in anyone's.
+const MAX_WAITING_MAILS: u32 = 3;
+
 /// The most entries on the waiting list an hour, from everyone together: each
 /// sends an email, and other people wait for theirs.
 const MAX_WAITING: u32 = 300;
@@ -1210,14 +1215,12 @@ pub(crate) async fn wait(State(state): State<Arc<AppState>>, req: Request) -> Ap
     let email =
         normalize_new_email(&email).map_err(|code| ApiError::new(StatusCode::BAD_REQUEST, code))?;
     let code = country.len() == 2 && country.bytes().all(|b| b.is_ascii_uppercase());
-    let closed = |sold: &Vec<String>| !sold.contains(&country);
-    if !code || !service.cfg.countries.as_ref().is_some_and(closed) {
+    if !code || sold_in(service, &country) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "bad_request"));
     }
     let accepted = Ok(StatusCode::ACCEPTED.into_response());
-    let per_hour = state.cfg.limits.rate_reset_per_hour;
     let key = format!("waiting:{email}");
-    if !state.limiter.check(&key, per_hour, HOUR) {
+    if !state.limiter.check(&key, MAX_WAITING_MAILS, DAY) {
         return accepted;
     }
     limit(&state, "waiting", MAX_WAITING, HOUR)?;
@@ -1228,6 +1231,11 @@ pub(crate) async fn wait(State(state): State<Arc<AppState>>, req: Request) -> Ap
     let (subject, body) = mail::waiting_mail(&state.cfg.web_url, &token);
     state.send_mail(email, subject, body);
     accepted
+}
+
+fn sold_in(service: &Service, country: &str) -> bool {
+    let has = |sold: &Vec<String>| sold.iter().any(|c| c == country);
+    service.cfg.countries.as_ref().is_none_or(has)
 }
 
 #[derive(Deserialize)]
@@ -1244,12 +1252,18 @@ async fn wait_link(state: &AppState, req: Request) -> Result<String, ApiError> {
 }
 
 /// `POST billing/waiting/confirm {token}` -> `{country}`, with the emailed
-/// link's token. It can be opened again.
+/// link's token. It can be opened again. `409 already_open` once it is sold there:
+/// the person knows now, so the address goes.
 pub(crate) async fn wait_confirm(State(state): State<Arc<AppState>>, req: Request) -> ApiResult {
     let token = wait_link(&state, req).await?;
+    let service = service(&state)?;
     let now = state.now_ms();
     let after = now - state.cfg.limits.unconfirmed.as_millis() as i64;
     match state.db.confirm_waiting(&token, after, now).await? {
+        Some(country) if sold_in(service, &country) => {
+            state.db.remove_waiting(&token).await?;
+            Err(ApiError::new(StatusCode::CONFLICT, "already_open"))
+        }
         Some(country) => Ok(json_response(StatusCode::OK, json!({ "country": country }))),
         None => Err(ApiError::new(StatusCode::BAD_REQUEST, "token_invalid")),
     }
@@ -1273,8 +1287,7 @@ pub(crate) async fn tell_waiting(
 ) -> Result<(u64, u64), String> {
     let service = state.billing.as_ref().ok_or("Billing is off.")?;
     let mailer = state.mailer.as_ref().ok_or("Email is off.")?;
-    let sold = |all: &Vec<String>| all.iter().any(|c| c == country);
-    if !service.cfg.countries.as_ref().is_none_or(sold) {
+    if !sold_in(service, country) {
         return Err(format!("{country} isn't in BILLING_COUNTRIES."));
     }
     let failed = |e: DbError| format!("using the database failed: {e}");
@@ -1282,11 +1295,17 @@ pub(crate) async fn tell_waiting(
     let (mut sent, mut kept) = (0, 0);
     for email in state.db.waiting_for(country).await.map_err(failed)? {
         // One at a time, so that a stop tells at most one person twice.
-        if mailer.send(&email, subject, &body).await.is_err() {
+        if let Err(e) = mailer.send(&email, subject, &body).await {
+            let error = crate::redact_recipient(&format!("{e:#}"), &email);
+            warn!(%error, "an email to the waiting list failed");
             kept += 1;
             continue;
         }
-        state.db.forget_waiting(&email).await.map_err(failed)?;
+        state
+            .db
+            .forget_waiting(&email, country)
+            .await
+            .map_err(failed)?;
         sent += 1;
     }
     Ok((sent, kept))
