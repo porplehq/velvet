@@ -22,7 +22,7 @@ use super::scopes::Scopes;
 use super::secret::{hash_token, new_token, normalize_email, normalize_new_email};
 
 /// The schema this build creates and understands.
-pub const SCHEMA_VERSION: i64 = 10;
+pub const SCHEMA_VERSION: i64 = 11;
 
 /// The oldest schema this build can bring up to date.
 const OLDEST_VERSION: i64 = 5;
@@ -220,6 +220,20 @@ const FREE_SIGNUP_SCHEMA: &str = "
         promotion  TEXT NOT NULL,
         consent    TEXT NOT NULL,
         agreed_ms  INTEGER NOT NULL
+    );
+";
+
+/// Schema version 11. People who asked to hear when sync opens in their
+/// country. No account is involved. A row counts once its emailed link was
+/// opened (`confirmed_ms`); the same link takes it off again.
+const WAITING_SCHEMA: &str = "
+    CREATE TABLE waiting (
+        id           INTEGER PRIMARY KEY,
+        token_hash   TEXT NOT NULL UNIQUE,
+        email        TEXT NOT NULL,
+        country      TEXT NOT NULL,
+        created_ms   INTEGER NOT NULL,
+        confirmed_ms INTEGER
     );
 ";
 
@@ -706,8 +720,11 @@ impl Db {
         if version < 9 {
             tx.execute_batch(PAIRING_SCHEMA)?;
         }
-        if version < SCHEMA_VERSION {
+        if version < 10 {
             tx.execute_batch(FREE_SIGNUP_SCHEMA)?;
+        }
+        if version < SCHEMA_VERSION {
+            tx.execute_batch(WAITING_SCHEMA)?;
             tx.execute(
                 "INSERT INTO schema_version (version) VALUES (?1)",
                 [SCHEMA_VERSION],
@@ -1460,6 +1477,121 @@ impl Db {
                     |r| r.get(0),
                 )
                 .optional()?)
+        })
+        .await
+    }
+
+    // The waiting list.
+
+    /// Notes that `email` asks to hear about `country`; the token for its link.
+    pub async fn add_waiting(&self, email: &str, country: &str, now_ms: i64) -> Result<String> {
+        let token = new_token();
+        let hash = hash_token(&token);
+        let (email, country) = (email.to_string(), country.to_string());
+        self.run(move |conn| {
+            conn.execute(
+                "INSERT INTO waiting (token_hash, email, country, created_ms)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![hash, email, country, now_ms],
+            )?;
+            Ok(())
+        })
+        .await?;
+        Ok(token)
+    }
+
+    /// Confirms the entry a link is for and returns its country. It replaces
+    /// what the address asked for before. Again: the same answer. An entry
+    /// from before `after_ms` can't be confirmed any more.
+    pub async fn confirm_waiting(
+        &self,
+        token: &str,
+        after_ms: i64,
+        now_ms: i64,
+    ) -> Result<Option<String>> {
+        let hash = hash_token(token);
+        self.run(move |conn| {
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let found: Option<(i64, String, String)> = tx
+                .query_row(
+                    "UPDATE waiting SET confirmed_ms = COALESCE(confirmed_ms, ?2)
+                     WHERE token_hash = ?1 AND (confirmed_ms IS NOT NULL OR created_ms >= ?3)
+                     RETURNING id, email, country",
+                    params![hash, now_ms, after_ms],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .optional()?;
+            if let Some((id, email, _)) = &found {
+                tx.execute(
+                    "DELETE FROM waiting
+                     WHERE email = ?1 AND id <> ?2 AND confirmed_ms IS NOT NULL",
+                    params![email, id],
+                )?;
+            }
+            tx.commit()?;
+            Ok(found.map(|(_, _, country)| country))
+        })
+        .await
+    }
+
+    /// Takes the address a link is for off the list, with everything else it
+    /// asked for; false when the link is for nothing.
+    pub async fn remove_waiting(&self, token: &str) -> Result<bool> {
+        let hash = hash_token(token);
+        self.run(move |conn| {
+            Ok(conn.execute(
+                "DELETE FROM waiting
+                 WHERE email = (SELECT email FROM waiting WHERE token_hash = ?1)",
+                [hash],
+            )? > 0)
+        })
+        .await
+    }
+
+    /// Deletes the entries made before `before_ms` and never confirmed.
+    pub async fn delete_unconfirmed_waiting(&self, before_ms: i64) -> Result<usize> {
+        self.run(move |conn| {
+            Ok(conn.execute(
+                "DELETE FROM waiting WHERE confirmed_ms IS NULL AND created_ms < ?1",
+                [before_ms],
+            )?)
+        })
+        .await
+    }
+
+    /// How many confirmed addresses wait for each country, most first.
+    pub async fn waiting_counts(&self) -> Result<Vec<(String, i64)>> {
+        self.run(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT country, COUNT(*) FROM waiting WHERE confirmed_ms IS NOT NULL
+                 GROUP BY country ORDER BY COUNT(*) DESC, country",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+        .await
+    }
+
+    /// The confirmed addresses that wait for `country`.
+    pub async fn waiting_for(&self, country: &str) -> Result<Vec<String>> {
+        let country = country.to_string();
+        self.run(move |conn| {
+            let mut stmt = conn.prepare(
+                "SELECT email FROM waiting
+                 WHERE country = ?1 AND confirmed_ms IS NOT NULL ORDER BY id",
+            )?;
+            let rows = stmt.query_map([country], |r| r.get(0))?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+        .await
+    }
+
+    /// Forgets `email` once it was told.
+    pub async fn forget_waiting(&self, email: &str) -> Result<()> {
+        let email = email.to_string();
+        self.run(move |conn| {
+            conn.execute("DELETE FROM waiting WHERE email = ?1", [email])?;
+            Ok(())
         })
         .await
     }

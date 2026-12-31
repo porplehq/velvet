@@ -386,6 +386,12 @@ impl VelvetServer {
         self.state.sync_storage.fail_purges(n);
     }
 
+    /// Test hook: `admin tell-waiting` with this server's mailer.
+    #[doc(hidden)]
+    pub async fn tell_waiting(&self, country: &str, postal: &str) -> Result<(u64, u64), String> {
+        billing::tell_waiting(&self.state, country, postal).await
+    }
+
     /// Closes every open event stream and refuses new ones. The binary calls
     /// it when the shutdown signal fires, since graceful shutdown waits for
     /// open connections.
@@ -463,7 +469,8 @@ impl VelvetServer {
     }
 
     /// Deletes expired registrations, expired sessions, invites, email tokens
-    /// and pairing grants that expired or were used over 7 days ago, decoys older than `UNCONFIRMED_DAYS`,
+    /// and pairing grants that expired or were used over 7 days ago, decoys and unconfirmed waiting list
+    /// entries older than `UNCONFIRMED_DAYS`,
     /// and, while confirmation is on, accounts whose address is still
     /// unconfirmed that long (freeing the address), with the data of a
     /// rotation it left pending. An unconfirmed account that has sync data
@@ -507,6 +514,11 @@ impl VelvetServer {
                 }
             }
             Err(e) => warn!(error = %e, "removing expired sessions and links failed"),
+        }
+        match state.db.delete_unconfirmed_waiting(before).await {
+            Ok(0) => {}
+            Ok(n) => info!(removed = n, "unconfirmed waiting list entries removed"),
+            Err(e) => warn!(error = %e, "removing unconfirmed waiting list entries failed"),
         }
         self.retry_purges().await;
         billing::sweep(state).await;

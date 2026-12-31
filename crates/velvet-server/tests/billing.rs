@@ -752,6 +752,122 @@ async fn an_emailed_link_opens_the_cancel_step_without_signing_in() {
     mails(&b.mailer, before + 3).await;
 }
 
+/// The token in the newest mail, once there are `n`.
+async fn waiting_token(mailer: &MemoryMailer, n: usize) -> String {
+    let mail = mails(mailer, n).await.pop().unwrap();
+    let link = format!("{WEB_URL}/#/waiting?token=");
+    let token = mail.body.split_once(&link).expect("a link").1;
+    token.split_whitespace().next().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn the_waiting_list_counts_confirmed_addresses_and_forgets_them() {
+    let b = billed_with(|s| s.countries = Some(vec!["US".into()])).await;
+    let post = async |path: &str, body: Value| {
+        call(&b.server, "POST", &format!("billing/{path}"), None, body).await
+    };
+    let ask = async |email: &str, country: &str| {
+        post("waiting", json!({ "email": email, "country": country })).await
+    };
+    let confirm = async |token: &str| post("waiting/confirm", json!({ "token": token })).await;
+    let counts = async || b.server.db.waiting_counts().await.unwrap();
+    let invalid = |(status, e): (u16, Value)| {
+        assert_eq!((status, &e["error"]), (400, &json!("token_invalid")));
+    };
+
+    // Where it is sold already, and what is no country or address.
+    for (email, country) in [
+        ("ann@example.com", "US"),
+        ("ann@example.com", "de"),
+        ("ann@example.com", "DEU"),
+        ("ann", "DE"),
+    ] {
+        assert_eq!(ask(email, country).await.0, 400, "{email} {country}");
+    }
+    let accepted = (202, Value::Null);
+    assert_eq!(ask(" Ann@Example.com ", "DE").await, accepted);
+    let ann = waiting_token(&b.mailer, 1).await;
+    assert_eq!(b.mailer.sent()[0].to, "ann@example.com");
+    assert_eq!(counts().await, []);
+    // Opened twice.
+    for _ in 0..2 {
+        assert_eq!(confirm(&ann).await, (200, json!({ "country": "DE" })));
+        assert_eq!(counts().await, [("DE".to_string(), 1)]);
+    }
+    invalid(confirm("x").await);
+
+    // Someone else types her address: nothing changes until the link is opened.
+    assert_eq!(ask("ann@example.com", "FR").await, accepted);
+    let moved = waiting_token(&b.mailer, 2).await;
+    assert_eq!(counts().await, [("DE".to_string(), 1)]);
+    assert_eq!(confirm(&moved).await.0, 200);
+    assert_eq!(counts().await, [("FR".to_string(), 1)]);
+    invalid(confirm(&ann).await);
+
+    // Removed by the same link.
+    let gone = json!({ "token": moved });
+    assert_eq!(post("waiting/remove", gone.clone()).await.0, 204);
+    assert_eq!(counts().await, []);
+    invalid(post("waiting/remove", gone).await);
+    invalid(confirm(&moved).await);
+
+    // One address gets a few an hour, whoever asks.
+    for _ in 0..3 {
+        assert_eq!(ask("ann@example.com", "DE").await, accepted);
+    }
+    mails(&b.mailer, 3).await;
+}
+
+#[tokio::test]
+async fn an_unconfirmed_waiting_list_entry_expires_and_a_confirmed_one_stays() {
+    let b = billed_with(|s| s.countries = Some(vec!["US".into()])).await;
+    let db = &b.server.db;
+    let start = now_ms();
+    let late = db.add_waiting("late@example.com", "DE", start).await;
+    let kept = db.add_waiting("kept@example.com", "DE", start).await;
+    let (late, kept) = (late.unwrap(), kept.unwrap());
+    let confirm = async |token: &str| {
+        let body = json!({ "token": token });
+        call(&b.server, "POST", "billing/waiting/confirm", None, body).await
+    };
+    assert_eq!(confirm(&kept).await.0, 200);
+    b.clock.advance(Duration::from_secs(8 * 24 * 3600));
+    // Also before the sweep.
+    assert_eq!(confirm(&late).await.0, 400);
+    b.server.service.sweep().await;
+    assert!(!db.remove_waiting(&late).await.unwrap());
+    assert_eq!(confirm(&kept).await.0, 200);
+}
+
+#[tokio::test]
+async fn when_it_opens_each_waiting_address_gets_one_email_and_is_deleted() {
+    let b = billed_with(|s| s.countries = Some(vec!["US".into(), "DE".into()])).await;
+    let db = &b.server.db;
+    for (email, country) in [("a@example.com", "DE"), ("b@example.com", "FR")] {
+        let now = now_ms();
+        let token = db.add_waiting(email, country, now).await.unwrap();
+        db.confirm_waiting(&token, 0, now).await.unwrap().unwrap();
+    }
+    // Never confirmed, so never told.
+    let unproven = db.add_waiting("c@example.com", "DE", now_ms()).await;
+    unproven.unwrap();
+
+    let run = async |args: &[&str]| admin(b.dir.path(), &b.api, args).await;
+    assert_eq!(run(&["waiting"]).await.unwrap(), "DE  1\nFR  1\n");
+    let err = run(&["tell-waiting", "DE"]).await.unwrap_err();
+    assert!(err.contains("postal address"), "{err}");
+
+    let server = &b.server.service;
+    let err = server.tell_waiting("FR", "1 Main St").await.unwrap_err();
+    assert_eq!(err, "FR isn't in BILLING_COUNTRIES.");
+    assert_eq!(server.tell_waiting("DE", "1 Main St").await, Ok((1, 0)));
+    let mail = mails(&b.mailer, 1).await.pop().unwrap();
+    assert_eq!(mail.to, "a@example.com");
+    assert!(mail.body.contains("1 Main St") && mail.body.contains("/#/billing"));
+    assert_eq!(db.waiting_counts().await.unwrap(), [("FR".to_string(), 1)]);
+    assert_eq!(server.tell_waiting("DE", "1 Main St").await, Ok((0, 0)));
+}
+
 #[tokio::test]
 async fn a_withdrawal_goes_to_support_and_gets_a_receipt() {
     let b = billed().await;
@@ -1255,6 +1371,9 @@ async fn without_billing_nothing_shows() {
         "billing/cancel",
         "billing/cancel/request",
         "billing/withdraw",
+        "billing/waiting",
+        "billing/waiting/confirm",
+        "billing/waiting/remove",
     ] {
         assert_eq!(call(&s, "POST", path, token, json!({})).await, unknown);
     }

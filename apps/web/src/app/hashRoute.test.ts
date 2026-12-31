@@ -34,6 +34,8 @@ describe("parseHashRoute", () => {
   it("reads the pages that work without signing in", () => {
     expect(parseHashRoute("#/cancel")).toEqual({ page: "cancel", token: null, done: false });
     expect(parseHashRoute("#/cancel?token=abc")).toEqual({ page: "cancel", token: "abc", done: false });
+    expect(parseHashRoute("#/waiting?token=abc")).toEqual({ page: "waiting", token: "abc" });
+    expect(parseHashRoute("#/waiting")).toBeNull();
     expect(parseHashRoute("#/cancel/done")).toEqual({ page: "cancel", token: null, done: true });
     expect(parseHashRoute("#/withdraw")).toEqual({ page: "withdraw" });
   });

@@ -6,7 +6,7 @@ import { errorText } from "../lib/errorText";
 import { OnboardingCard } from "../onboarding/Welcome";
 import { useEngine } from "../state/EngineProvider";
 import { BillingPage } from "../billing/BillingPage";
-import { CancelPage, WithdrawPage } from "../billing/WithoutSignIn";
+import { CancelPage, WaitingPage, WithdrawPage } from "../billing/WithoutSignIn";
 import { SignInFlow } from "./SignInFlow";
 import { RepeatPassword, StrengthMeter, longEnough } from "./StrengthMeter";
 
@@ -35,6 +35,8 @@ export function LinkPage({ route, mode, onLeave }: { route: HashRoute; mode: Dev
       return <BillingPage key={`${route.back}-${route.code}`} back={route.back} code={route.code} mode={mode} onLeave={leave} />;
     case "cancel":
       return <CancelPage key={`${route.done}-${route.token}`} token={route.token} done={route.done} onLeave={leave} />;
+    case "waiting":
+      return <WaitingPage key={route.token} token={route.token} onLeave={leave} />;
     case "withdraw":
       return <WithdrawPage onLeave={leave} />;
   }

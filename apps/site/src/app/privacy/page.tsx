@@ -48,6 +48,10 @@ export default function Privacy() {
         <li>
           <strong>Your subscription:</strong> its status, plan and dates, Stripe&apos;s ids for you, and a record of the notices we sent you about it.
         </li>
+        <li>
+          <strong>If you ask us to email you when it opens in your country:</strong> your email address, that country, and when you asked and confirmed. You don&apos;t need an
+          account for this, and we use it for nothing else.
+        </li>
       </ul>
 
       <h2>IP addresses and logs</h2>
@@ -100,7 +104,7 @@ export default function Privacy() {
       <h2>Why we&apos;re allowed to use this data</h2>
       <p>
         If you&apos;re in the EU or UK, the law asks us to name our reasons. We use account, device and subscription data to provide the service you signed up for. We use IP
-        addresses and logs because we have a legitimate interest in keeping the service safe and working. We send notifications because you turned them on. We keep records of
+        addresses and logs because we have a legitimate interest in keeping the service safe and working. We send notifications because you turned them on, and an email about your country because you asked for it. We keep records of
         subscription notices because consumer law requires them.
       </p>
 
@@ -119,6 +123,10 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Accounts never confirmed:</strong> removed after 7 days, unless they already hold synced tasks.
+        </li>
+        <li>
+          <strong>Your email, if you asked to hear when it opens in your country:</strong> until we&apos;ve told you, or you remove it with the link in our email. Never
+          confirmed: 7 days.
         </li>
         <li>
           <strong>A push address that isn&apos;t renewed:</strong> removed after 30 days.

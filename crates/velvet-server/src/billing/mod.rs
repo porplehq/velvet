@@ -1191,6 +1191,107 @@ pub(crate) async fn withdraw(State(state): State<Arc<AppState>>, req: Request) -
     Ok(StatusCode::ACCEPTED.into_response())
 }
 
+/// The most entries on the waiting list an hour, from everyone together: each
+/// sends an email, and other people wait for theirs.
+const MAX_WAITING: u32 = 300;
+
+#[derive(Deserialize)]
+struct WaitBody {
+    email: String,
+    country: String,
+}
+
+/// `POST billing/waiting {email, country}`, for anyone: emails a link that puts
+/// the address on the list of who to tell when it opens in `country`.
+pub(crate) async fn wait(State(state): State<Arc<AppState>>, req: Request) -> ApiResult {
+    let service = service(&state)?;
+    limit_stranger(&state, &req, "waiting-ip")?;
+    let WaitBody { email, country } = read_json(req.into_body()).await?;
+    let email =
+        normalize_new_email(&email).map_err(|code| ApiError::new(StatusCode::BAD_REQUEST, code))?;
+    let code = country.len() == 2 && country.bytes().all(|b| b.is_ascii_uppercase());
+    let closed = |sold: &Vec<String>| !sold.contains(&country);
+    if !code || !service.cfg.countries.as_ref().is_some_and(closed) {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "bad_request"));
+    }
+    let accepted = Ok(StatusCode::ACCEPTED.into_response());
+    let per_hour = state.cfg.limits.rate_reset_per_hour;
+    let key = format!("waiting:{email}");
+    if !state.limiter.check(&key, per_hour, HOUR) {
+        return accepted;
+    }
+    limit(&state, "waiting", MAX_WAITING, HOUR)?;
+    let token = state
+        .db
+        .add_waiting(&email, &country, state.now_ms())
+        .await?;
+    let (subject, body) = mail::waiting_mail(&state.cfg.web_url, &token);
+    state.send_mail(email, subject, body);
+    accepted
+}
+
+#[derive(Deserialize)]
+struct WaitLink {
+    token: String,
+}
+
+async fn wait_link(state: &AppState, req: Request) -> Result<String, ApiError> {
+    service(state)?;
+    let ip = client_ip(state.cfg.trust_forwarded, req.headers(), req.extensions());
+    limit(state, &format!("waiting-open:{ip}"), 10, MINUTE)?;
+    let WaitLink { token } = read_json(req.into_body()).await?;
+    Ok(token)
+}
+
+/// `POST billing/waiting/confirm {token}` -> `{country}`, with the emailed
+/// link's token. It can be opened again.
+pub(crate) async fn wait_confirm(State(state): State<Arc<AppState>>, req: Request) -> ApiResult {
+    let token = wait_link(&state, req).await?;
+    let now = state.now_ms();
+    let after = now - state.cfg.limits.unconfirmed.as_millis() as i64;
+    match state.db.confirm_waiting(&token, after, now).await? {
+        Some(country) => Ok(json_response(StatusCode::OK, json!({ "country": country }))),
+        None => Err(ApiError::new(StatusCode::BAD_REQUEST, "token_invalid")),
+    }
+}
+
+/// `POST billing/waiting/remove {token}`: takes the address off the list.
+pub(crate) async fn wait_remove(State(state): State<Arc<AppState>>, req: Request) -> ApiResult {
+    let token = wait_link(&state, req).await?;
+    match state.db.remove_waiting(&token).await? {
+        true => Ok(StatusCode::NO_CONTENT.into_response()),
+        false => Err(ApiError::new(StatusCode::BAD_REQUEST, "token_invalid")),
+    }
+}
+
+/// Emails everyone who waits for `country` that it is sold there now, and
+/// forgets each address once its email went out: (sent, failed).
+pub(crate) async fn tell_waiting(
+    state: &AppState,
+    country: &str,
+    postal: &str,
+) -> Result<(u64, u64), String> {
+    let service = state.billing.as_ref().ok_or("Billing is off.")?;
+    let mailer = state.mailer.as_ref().ok_or("Email is off.")?;
+    let sold = |all: &Vec<String>| all.iter().any(|c| c == country);
+    if !service.cfg.countries.as_ref().is_none_or(sold) {
+        return Err(format!("{country} isn't in BILLING_COUNTRIES."));
+    }
+    let failed = |e: DbError| format!("using the database failed: {e}");
+    let (subject, body) = mail::waiting_over_mail(&state.cfg.web_url, postal);
+    let (mut sent, mut kept) = (0, 0);
+    for email in state.db.waiting_for(country).await.map_err(failed)? {
+        // One at a time, so that a stop tells at most one person twice.
+        if mailer.send(&email, subject, &body).await.is_err() {
+            kept += 1;
+            continue;
+        }
+        state.db.forget_waiting(&email).await.map_err(failed)?;
+        sent += 1;
+    }
+    Ok((sent, kept))
+}
+
 /// The Stripe customer an event is about.
 fn customer_in(event: &Value) -> Option<&str> {
     let object = &event["data"]["object"];

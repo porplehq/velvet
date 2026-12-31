@@ -476,6 +476,31 @@ impl VelvetWasm {
             .map_err(js_err)
     }
 
+    #[wasm_bindgen(js_name = billingWait)]
+    pub async fn billing_wait(server: String, email: String, country: String) -> Res<()> {
+        server_api(&server)?
+            .wait(&email, &country)
+            .await
+            .map_err(js_err)
+    }
+
+    /// The country, with the token from the emailed link.
+    #[wasm_bindgen(js_name = billingWaitConfirm)]
+    pub async fn billing_wait_confirm(server: String, link_token: String) -> Res<String> {
+        server_api(&server)?
+            .wait_confirm(&link_token)
+            .await
+            .map_err(js_err)
+    }
+
+    #[wasm_bindgen(js_name = billingWaitRemove)]
+    pub async fn billing_wait_remove(server: String, link_token: String) -> Res<()> {
+        server_api(&server)?
+            .wait_remove(&link_token)
+            .await
+            .map_err(js_err)
+    }
+
     #[wasm_bindgen(js_name = resetRequest)]
     pub async fn reset_request(server: String, email: String) -> Res<()> {
         server_api(&server)?

@@ -72,6 +72,9 @@ pub(crate) fn router(billing: bool) -> Router<Arc<AppState>> {
             .route("/billing/cancel", post(billing::cancel))
             .route("/billing/cancel/request", post(billing::cancel_request))
             .route("/billing/withdraw", post(billing::withdraw))
+            .route("/billing/waiting", post(billing::wait))
+            .route("/billing/waiting/confirm", post(billing::wait_confirm))
+            .route("/billing/waiting/remove", post(billing::wait_remove))
     } else {
         Router::new()
     };
