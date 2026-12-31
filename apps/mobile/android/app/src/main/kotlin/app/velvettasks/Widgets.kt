@@ -127,12 +127,14 @@ class WidgetRowsService : RemoteViewsService() {
 abstract class Rows(protected val context: Context) : RemoteViewsService.RemoteViewsFactory {
     private var items: List<() -> RemoteViews> = emptyList()
     protected var taps: Set<String> = emptySet()
+    protected var gone: Set<String> = emptySet()
     protected var today: LocalDate = LocalDate.now()
 
     protected abstract fun build(data: WidgetData): List<() -> RemoteViews>
 
     override fun onDataSetChanged() {
         taps = WidgetTaps.pending(context)
+        gone = WidgetTaps.gone(context)
         today = LocalDate.now()
         items = WidgetData.read(context)?.let { build(it) } ?: emptyList()
     }
@@ -218,11 +220,21 @@ class ListRows(context: Context, private val widget: Int) : Rows(context) {
             ?: return listOf(header("Choose a list", null), note("This list is gone", WidgetLinks.choose(widget)))
         return buildList {
             add(header(list.name, id))
-            if (list.rows.isEmpty()) add(note("No tasks"))
+            var empty = true
+            // A heading whose first row is gone goes above the next one.
+            var head = false
+            var parentGone = false
             list.rows.forEach { r ->
-                if (r.head) add { heading(r.priority) }
+                head = head || r.head
+                if (!r.sub) parentGone = r.key in gone
+                // Completing a task completes its subtasks.
+                if (r.key in gone || r.sub && parentGone) return@forEach
+                empty = false
+                if (head) add { heading(r.priority) }
+                head = false
                 add { row(r) }
             }
+            if (empty) add(note("No tasks"))
             if (list.more) add(note("Open Velvet to see the rest"))
         }
     }
@@ -263,7 +275,7 @@ class ListRows(context: Context, private val widget: Int) : Rows(context) {
 
 class AgendaRows(context: Context) : Rows(context) {
     override fun build(data: WidgetData): List<() -> RemoteViews> {
-        val rows = data.agenda.rows.filter { it.on != null }
+        val rows = data.agenda.rows.filter { it.on != null && it.key !in gone }
         val past = rows.filter { it.on!! < today }
         val now = rows.filter { it.on == today }
         val later = rows.filter { it.on!! > today }

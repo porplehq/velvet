@@ -5,6 +5,8 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.work.ExistingWorkPolicy
 import app.velvettasks.android.VelvetAndroidPlugin
 import app.velvettasks.android.WidgetTaps
@@ -44,11 +46,16 @@ class WidgetTapActivity : Activity() {
 
     /**
      * Recorded first, so the tap survives whatever happens to the process and
-     * a second one is ignored; the work then completes the task in Dart.
+     * a second one is ignored; the work then completes the task in Dart. That
+     * takes seconds on a phone, so the row goes without waiting for it.
      */
     private fun complete(key: String) {
         if (!WidgetTaps.add(applicationContext, key)) return
-        VelvetAndroidPlugin.refreshWidgets(applicationContext)
+        val app = applicationContext
+        VelvetAndroidPlugin.refreshWidgets(app)
+        // A little late, so that the row's time is up for certain.
+        Handler(Looper.getMainLooper())
+            .postDelayed({ VelvetAndroidPlugin.refreshWidgets(app) }, WidgetTaps.HOLD_MS + 20)
         DartWork.enqueue(
             applicationContext, "velvet.tap", ExistingWorkPolicy.APPEND_OR_REPLACE,
             mapOf("payload" to key),

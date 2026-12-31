@@ -292,8 +292,8 @@ Future<void> runNotificationAction(
 }
 
 /// One run of the `velvet.tap` task: as "Mark completed", for the occurrence
-/// in [payload]. It may run twice for one tap; the second does nothing. The row
-/// stays marked while the completion is kept for later. The sync is a run of its
+/// in [payload]. It may run twice for one tap; the second does nothing. The tap
+/// stays recorded while the completion is kept for later. The sync is a run of its
 /// own ([syncLater]): the next tap's run waits for this one to end.
 Future<bool> runWidgetTap(
   String? payload, {
