@@ -50,7 +50,8 @@ export function TopBar({ route, lists, onMenu, onShortcuts, onSettings, versions
           </IconButton>
         </>
       )}
-      <IconButton aria-label="Support" aria-haspopup="menu" onClick={(e) => setHelp(e.currentTarget)}>
+      {/* It has only the keyboard shortcuts: not on a phone. */}
+      <IconButton aria-label="Support" aria-haspopup="menu" onClick={(e) => setHelp(e.currentTarget)} sx={{ display: { xs: "none", sm: "inline-flex" } }}>
         <Icon name="help" />
       </IconButton>
       <Menu anchorEl={help} open={help !== null} onClose={() => setHelp(null)} slotProps={{ list: { dense: true } }}>

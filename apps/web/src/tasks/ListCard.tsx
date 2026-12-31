@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type RefObject } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { Box, ButtonBase, IconButton, Typography } from "@mui/material";
+import { Box, ButtonBase, IconButton, Typography, useMediaQuery, type Theme } from "@mui/material";
 import type { CommandOutput } from "../core/generated/CommandOutput";
 import type { Heading } from "../core/generated/Heading";
 import type { ListKey } from "../core/generated/ListKey";
@@ -26,6 +26,7 @@ import { viewsLoaded } from "../state/EngineProvider";
 import type { RunMove } from "../state/useMoves";
 import { useRun } from "../state/useRun";
 import { CardSwitcher, CardTitleLink, followRename } from "./CardTitle";
+import { CardScrolls } from "./cardScrolls";
 import { CompletedSection } from "./CompletedSection";
 import { DateHeading } from "./DateHeading";
 import { EmptyState } from "./EmptyState";
@@ -81,6 +82,7 @@ export const ListCard = memo(function ListCard(props: Props) {
   const drag = useDragState();
   const cid = starred ? "starred" : listId(list);
   const card = useRef<HTMLElement | null>(null);
+  const phone = useMediaQuery((t: Theme) => t.breakpoints.down("sm"));
   useRestoreFocus(`card:${cid}`, () => card.current?.querySelector<HTMLElement>("[data-card-header]") ?? null);
 
   const { setNodeRef: setSortRef, setActivatorNodeRef, listeners, isDragging, isOver: sortOver } = useSortable({ id: `card:${cid}`, disabled: !summary || page, data: { type: "card", card: cid, key: list, name: title } });
@@ -108,15 +110,20 @@ export const ListCard = memo(function ListCard(props: Props) {
       sx={(t) => ({
         position: "relative",
         // Google's card: shares the row's width between 300 and 680 px, all cards alike.
-        flex: "1 1 680px",
-        minWidth: 300,
+        // On a phone, one card at a time (see `Board`); a list's own page has the whole width.
+        flex: { xs: page ? "1 1 100%" : "0 0 calc(100% - 28px)", sm: "1 1 680px" },
+        minWidth: { xs: 0, sm: 300 },
         maxWidth: 680,
+        scrollSnapAlign: { xs: "center", sm: "none" },
+        // Each list keeps its own place, and a swipe finds the next one wherever this one is scrolled to: a browser
+        // doesn't settle on a card that is out of sight above.
+        ...(phone && { maxHeight: "calc(100% - 4px)", boxSizing: "border-box" }),
         mx: "4px",
         mb: "4px",
         bgcolor: t.custom.card,
         borderRadius: 3,
         pb: 1,
-        overflow: "hidden",
+        overflow: phone ? "hidden auto" : "hidden",
         outline: dropHint ? "2px solid" : "none",
         outlineColor: "primary.main",
         opacity: isDragging ? 0.25 : 1,
@@ -135,7 +142,9 @@ export const ListCard = memo(function ListCard(props: Props) {
           <Icon name="drag_handle" size={18} />
         </Box>
       )}
-      <CardContent {...props} cid={cid} card={card} />
+      <CardScrolls value={phone}>
+        <CardContent {...props} cid={cid} card={card} />
+      </CardScrolls>
     </Box>
   );
 });

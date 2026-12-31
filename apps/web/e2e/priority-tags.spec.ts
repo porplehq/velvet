@@ -75,7 +75,6 @@ test("priorities have their colours in light and dark, and one of the user's own
 test("long tags stay inside a narrow card", async ({ freshPage: page }) => {
   await page.setViewportSize({ width: 400, height: 800 });
   await openApp(page);
-  await page.getByRole("button", { name: "Main menu" }).click();
   await addTask(page, "Many", { priority: "M", tags: ["a".repeat(120), "short", ...Array.from({ length: 8 }, (_, i) => `another-tag-${String.fromCharCode(97 + i)}`)] });
   const r = row(card(page), "Many");
   await expect(line(r)).toHaveCount(11);
