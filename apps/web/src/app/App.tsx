@@ -27,7 +27,7 @@ import { Board } from "./Board";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { useUpdated } from "./updated";
-import { useRoute } from "./routes";
+import { useRoute, type Route } from "./routes";
 import { type HashRoute, useHashRoute } from "./hashRoute";
 
 const fetchLists = (c: EngineClient) => c.call<ListSummary[]>({ op: "lists" });
@@ -144,9 +144,10 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
   const openCreate = () => setCreateOpenedAt(new Date());
   // On a phone the sidebar lies over the page, closed until the menu button opens it; whether it is open isn't kept.
   const phone = useMediaQuery((t: Theme) => t.breakpoints.down("sm"));
-  const [menuOpen, setMenuOpen] = useState(false);
-  if (!phone && menuOpen) setMenuOpen(false);
-  const closeMenu = () => setMenuOpen(false);
+  // Kept as the page it was opened on, so Back closes it too.
+  const [menuOn, setMenuOn] = useState<Route | null>(null);
+  if (!phone && menuOn) setMenuOn(null);
+  const closeMenu = () => setMenuOn(null);
   const sidebar = (
     <Sidebar
       lists={lists}
@@ -161,7 +162,7 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
   return (
     <Box sx={{ height: "100vh", "@supports (height: 100dvh)": { height: "100dvh" }, display: "flex", flexDirection: "column" }}>
       <GlobalShortcuts onCreate={openCreate} onNewList={() => setCreatingList(true)} onShortcuts={() => setShortcuts(true)} />
-      <TopBar route={route} lists={lists ?? []} onMenu={phone ? () => setMenuOpen(true) : onMenu} onShortcuts={() => setShortcuts(true)} onSettings={() => setSettings(true)} versionsDiffer={serverVersion !== null && serverVersion !== __VELVET_VERSION__} />
+      <TopBar route={route} lists={lists ?? []} onMenu={phone ? () => setMenuOn(route) : onMenu} onShortcuts={() => setShortcuts(true)} onSettings={() => setSettings(true)} versionsDiffer={serverVersion !== null && serverVersion !== __VELVET_VERSION__} />
       {failure && <Alert severity="error">{failure.message}</Alert>}
       {updated && (
         <Alert
@@ -178,7 +179,7 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
       <Reminders />
       <Box sx={{ flex: 1, minHeight: 0, display: "flex" }}>
         {phone ? (
-          <Drawer open={menuOpen} onClose={closeMenu}>
+          <Drawer open={menuOn === route} onClose={closeMenu} slotProps={{ paper: { "aria-label": "Main menu" } }}>
             {sidebar}
           </Drawer>
         ) : (

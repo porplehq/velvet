@@ -1,7 +1,8 @@
-import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useContext, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { defaultRangeExtractor, elementScroll, observeElementOffset, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { Box } from "@mui/material";
+import { CardScrolls } from "./cardScrolls";
 
 /** A row of a card: `key` is its own for as long as it lives; `estimate` its likely height (px) until it has been drawn. */
 export type Entry = { key: string; estimate: number };
@@ -27,12 +28,14 @@ type Props<E extends Entry> = {
 
 /**
  * A list that draws only the rows near the screen, in normal flow, with empty space where the others go. The board
- * (`main`) scrolls, several lists at a time. Printing draws every row.
+ * (`main`) scrolls, several lists at a time, or on a phone the card (`CardScrolls`). Printing draws every row.
  */
 export function VirtualRows<E extends Entry>({ entries, keep = NONE, render, label, boxRef }: Props<E>) {
   const own = useRef<HTMLElement | null>(null);
   const box = boxRef ?? own;
-  /** How far down the board's content the list starts. */
+  const cardScrolls = useContext(CardScrolls);
+  const scroller = useCallback(() => box.current?.closest<HTMLElement>(cardScrolls ? "[data-testid=list-card]" : "main") ?? null, [box, cardScrolls]);
+  /** How far down the scroller's content the list starts. */
   const [margin, setMargin] = useState(0);
   const [printing, setPrinting] = useState(false);
   // The first draw has only the rows on screen: All tasks draws every list at once. The others follow right after it.
@@ -53,7 +56,7 @@ export function VirtualRows<E extends Entry>({ entries, keep = NONE, render, lab
     count: entries.length,
     getItemKey: useCallback((i: number) => entries[i]!.key, [entries]),
     estimateSize: (i) => entries[i]!.estimate,
-    getScrollElement: () => box.current?.closest("main") ?? null,
+    getScrollElement: scroller,
     initialRect: { width: 0, height: window.innerHeight },
     overscan: drawn ? OVERSCAN : 0,
     scrollMargin: margin,
@@ -78,7 +81,7 @@ export function VirtualRows<E extends Entry>({ entries, keep = NONE, render, lab
       virtualizer.shouldAdjustScrollPositionOnItemSizeChange = () => false;
       return;
     }
-    const board = box.current?.closest("main");
+    const board = scroller();
     if (board) board.style.overflowAnchor = "none"; // not both
     // What stays in place: the first row on screen that was there before, else the top of the screen. Found once for the
     // rows measured together.
@@ -91,18 +94,20 @@ export function VirtualRows<E extends Entry>({ entries, keep = NONE, render, lab
       }
       return first === null ? item.start < top : item.index < first;
     };
-  }, [virtualizer, box]);
+  }, [virtualizer, scroller]);
 
   // What is above the list in its card changes the card's height too (a title that wraps, the rows above Completed).
   useEffect(() => {
     const el = box.current;
-    const board = el?.closest("main");
+    const board = scroller();
     const card = el?.closest("[data-testid=list-card]");
     if (!el || !board || !card) return;
     const ro = new ResizeObserver(() => setMargin(Math.round(el.getBoundingClientRect().top - board.getBoundingClientRect().top + board.scrollTop)));
     ro.observe(card);
+    // A card that scrolls can keep its height when what is in it grows.
+    if (card === board) for (const part of card.children) ro.observe(part);
     return () => ro.disconnect();
-  }, [box]);
+  }, [box, scroller]);
 
   useEffect(() => {
     // At once: the browser takes the page as it is when the event ends.

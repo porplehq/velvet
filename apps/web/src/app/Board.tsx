@@ -43,7 +43,8 @@ const PageTitle = () => (
 /**
  * Google's board: one row of cards that never wraps. Cards share the width between 300 and 680 px (see `ListCard`);
  * once they reach 300 the board scrolls sideways. The row is at least as wide as the board, so few cards centre.
- * On a phone a card is nearly as wide as the screen, and a swipe goes to the next one, whose edge shows.
+ * On a phone a card is nearly as wide as the screen and scrolls by itself, and a swipe goes to the next one, whose edge
+ * shows.
  */
 const boardSx = {
   position: "relative",
@@ -60,6 +61,7 @@ const rowSx = {
   display: "flex",
   flex: "0 1 auto",
   minWidth: "100%",
+  height: { xs: "100%", sm: "auto" },
   boxSizing: "border-box",
   alignItems: "flex-start",
   pl: { xs: "4px", sm: "16px" },
