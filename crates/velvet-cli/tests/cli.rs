@@ -602,6 +602,35 @@ fn import_google_lists_repeats_to_recreate() {
     );
 }
 
+#[test]
+fn import_shows_what_it_does_and_adds_once() {
+    let fixture = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../velvet-core/tests/fixtures/microsoft_todo_small.json"
+    );
+    let a = tempfile::tempdir().unwrap();
+    let args = ["import", "microsoft-to-do", fixture];
+    let err = fail(a.path(), &args);
+    assert!(err.contains("--yes"), "{err}");
+    assert!(!velvet(a.path(), &["export"]).contains("Bins out"));
+
+    let args = ["import", "microsoft-to-do", fixture, "--yes"];
+    let text = velvet(a.path(), &args);
+    for line in [
+        "6 new tasks in 2 lists, 0 already here, 4 completed left out.",
+        "  Repeats to set up by hand: Thanksgiving",
+        "Added 6 tasks.",
+    ] {
+        assert!(text.lines().any(|l| l == line), "no {line:?} in: {text}");
+    }
+    let args = ["import", "microsoft-to-do", fixture, "--completed", "--yes"];
+    let out = json(a.path(), &args);
+    assert_eq!(
+        (&out["tasks"], &out["lists_created"]),
+        (&4.into(), &0.into())
+    );
+}
+
 /// `velvet server` shows the server; it is set by signing in, so
 /// `velvet server <url>` says so and saves nothing.
 #[test]

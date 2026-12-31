@@ -22,7 +22,16 @@ export interface EditDeps {
  * Not stored: what changes nothing, imports (a dialog waits for them), and Undo. The page can close between an edit
  * running and its stored copy going, so a stored edit may run twice: a second Undo would undo something else.
  */
-const NOT_STORED = new Set(["Undo", "ExportJson", "ExportTaskwarrior", "PreviewTaskwarriorImport", "ImportTaskwarrior", "ImportGoogle"]);
+const NOT_STORED = new Set([
+  "Undo",
+  "ExportJson",
+  "ExportTaskwarrior",
+  "PreviewTaskwarriorImport",
+  "ImportTaskwarrior",
+  "ImportGoogle",
+  "PreviewImport",
+  "ImportTasks",
+]);
 const stored = (c: Command) => !NOT_STORED.has(typeof c === "string" ? c : Object.keys(c)[0]!);
 
 export function createWaitingEdits(d: EditDeps) {

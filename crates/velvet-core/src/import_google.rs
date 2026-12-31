@@ -4,13 +4,12 @@
 //! id, so re-importing updates in place. The whole import is one commit.
 
 use crate::error::{Result, VelvetError};
+use crate::import::{ListNames, clip_name, live_list, spread_keys};
 use crate::index::Index;
 use crate::keys::VELVET_NAMESPACE;
 use crate::model::*;
-use crate::order::key_between;
-use crate::record::{write_list_fields, write_task_fields};
+use crate::record::write_task_fields;
 use crate::store::Store;
-use crate::views;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Deserialize;
 use std::cmp::Ordering;
@@ -18,8 +17,6 @@ use std::collections::{HashMap, HashSet};
 use taskchampion::storage::Storage;
 use taskchampion::{Operations, TaskData};
 use uuid::Uuid;
-
-const MAX_NAME_CHARS: usize = 200;
 
 #[derive(Deserialize)]
 struct GFile {
@@ -318,24 +315,6 @@ fn fallback_cmp(a: &Prep, b: &Prep) -> Ordering {
     .then_with(|| a.g.id.cmp(&b.g.id))
 }
 
-/// `n` increasing keys, spread so their length stays logarithmic.
-fn spread_keys(n: usize) -> Vec<String> {
-    fn fill(slice: &mut [String], lo: Option<&str>, hi: Option<&str>) {
-        if slice.is_empty() {
-            return;
-        }
-        let mid = slice.len() / 2;
-        let key = key_between(lo, hi);
-        let (left, rest) = slice.split_at_mut(mid);
-        rest[0] = key.clone();
-        fill(left, lo, Some(&key));
-        fill(&mut rest[1..], Some(&key), hi);
-    }
-    let mut keys = vec![String::new(); n];
-    fill(&mut keys, None, None);
-    keys
-}
-
 /// Assigns `order` per (list, parent): ascending `position` first, then the
 /// rest newest-created first, then Google id.
 fn assign_orders(preps: &mut [Prep]) {
@@ -353,16 +332,14 @@ fn assign_orders(preps: &mut [Prep]) {
                 (None, None) => fallback_cmp(pa, pb),
             }
         });
-        for (idx, key) in members.iter().copied().zip(spread_keys(members.len())) {
+        for (idx, key) in members
+            .iter()
+            .copied()
+            .zip(spread_keys(members.len(), None))
+        {
             preps[idx].order = key;
         }
     }
-}
-
-fn clip_name(name: &str, suffix: &str) -> String {
-    let keep = MAX_NAME_CHARS.saturating_sub(suffix.chars().count());
-    let head: String = name.chars().take(keep).collect();
-    format!("{}{suffix}", head.trim_end())
 }
 
 impl<S: Storage> Store<S> {
@@ -503,14 +480,7 @@ impl<S: Storage> Store<S> {
                     .is_some_and(|t| t.trim().eq_ignore_ascii_case("my tasks"))
             })
             .unwrap_or(0);
-        let mut taken: HashSet<String> = views::lists(
-            index,
-            Utc::now().with_timezone(&index.tz).date_naive(),
-            Utc::now(),
-        )
-        .iter()
-        .map(|l| l.name.trim().to_lowercase())
-        .collect();
+        let mut names = ListNames::new(index);
         // The default list keeps its Google name (people rename it, to
         // "Inbox" say), unless My Tasks was already renamed here.
         if index.meta.my_tasks_name.is_none()
@@ -518,19 +488,12 @@ impl<S: Storage> Store<S> {
         {
             let name = clip_name(title.trim(), "");
             let key = name.to_lowercase();
-            if !name.is_empty() && key != "my tasks" && !taken.contains(&key) {
+            if !name.is_empty() && key != "my tasks" && !names.taken.contains(&key) {
                 self.update_meta(ops, |m| m.my_tasks_name = Some(name))
                     .await?;
-                taken.insert(key);
+                names.taken.insert(key);
             }
         }
-        let mut last_order: Option<String> = index
-            .lists
-            .values()
-            .filter(|l| !l.deleted)
-            .filter_map(|l| l.order.clone())
-            .chain(index.meta.my_tasks_order.clone())
-            .max();
         let mut keys = Vec::with_capacity(file.items.len());
         for (i, list) in file.items.iter().enumerate() {
             if i == my_tasks {
@@ -538,50 +501,16 @@ impl<S: Storage> Store<S> {
                 continue;
             }
             let uuid = list_uuid(&list.id);
-            let existing = index.lists.get(&uuid);
-            if let Some(rec) = existing.filter(|r| !r.deleted && !r.name.trim().is_empty()) {
-                keys.push(ListKey::Named(rec.name.trim().to_string()));
+            if let Some(key) = live_list(index, uuid) {
+                keys.push(key);
                 continue;
             }
-            let title = list.title.as_deref().map(str::trim).unwrap_or_default();
-            let base = if title.is_empty() {
-                "Untitled list"
-            } else {
-                title
-            };
-            let mut name = clip_name(base, "");
-            let mut n = 2;
-            while taken.contains(&name.to_lowercase()) {
-                name = clip_name(base, &format!(" ({n})"));
-                n += 1;
-            }
-            taken.insert(name.to_lowercase());
-            let order = existing
-                .and_then(|r| r.order.clone())
-                .unwrap_or_else(|| key_between(last_order.as_deref(), None));
-            last_order = last_order.max(Some(order.clone()));
-            let rec = ListRecord {
-                uuid,
-                name: name.clone(),
-                order: Some(order),
-                sort: existing.map_or(SortMode::MyOrder, |r| r.sort),
-                deleted: false,
-            };
-            match existing {
-                Some(prev) => {
-                    let mut data = self
-                        .load_data(uuid)
-                        .await?
-                        .ok_or_else(|| VelvetError::Corrupt(format!("list {uuid} vanished")))?;
-                    write_list_fields(&mut data, &rec, Some(prev), ops);
-                }
-                None => {
-                    let mut data = TaskData::create(uuid, ops);
-                    write_list_fields(&mut data, &rec, None, ops);
-                }
-            }
+            let title = list.title.as_deref().unwrap_or_default();
+            let key = self
+                .add_import_list(index, &mut names, uuid, title, ops)
+                .await?;
             report.lists_created += 1;
-            keys.push(ListKey::Named(name));
+            keys.push(key);
         }
         Ok(keys)
     }
