@@ -4,7 +4,7 @@ import { Footer } from "./Sections";
 import { Nav } from "./Nav";
 import { onSale, policy } from "@/policy";
 
-const UPDATED = "December 24, 2026";
+const UPDATED = "January 1, 2027";
 
 const text = {
   fontSize: 17,
