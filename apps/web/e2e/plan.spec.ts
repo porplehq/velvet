@@ -33,6 +33,7 @@ test.beforeEach(async () => {
     STRIPE_PRICE_MONTH: "price_month",
     STRIPE_PRICE_YEAR: "price_year",
     SUPPORT_EMAIL: "help@example.test",
+    BILLING_COUNTRIES: "US",
   });
 });
 
@@ -490,6 +491,30 @@ test("without signing in, an emailed link leads to Stripe's page to cancel", asy
   } finally {
     await other.context().close();
   }
+});
+
+test("where it isn't sold, an emailed link puts the address on the waiting list, and takes it off", async ({ freshPage: page }) => {
+  await open(page);
+  const email = await confirmedAccount(page);
+  await go(page, "#/billing");
+  await liveIn(page, "Germany");
+  const before = sink.messages.length;
+  await page.getByRole("textbox", { name: "Email" }).fill(email);
+  // Enter asks, and leaves the form around it alone.
+  await page.getByRole("textbox", { name: "Email" }).press("Enter");
+  await expect(page.getByText("Check your email and open the link to confirm.")).toBeVisible();
+  const hash = await emailed(before + 1, /#\/waiting\?token=[\w-]+/);
+  const waiting = () => accounts<{ email: string; country: string; confirmed: number }>("SELECT email, country, confirmed_ms IS NOT NULL AS confirmed FROM waiting");
+  expect(waiting()).toEqual([{ email, country: "DE", confirmed: 0 }]);
+  await go(page, hash);
+  await expect(page.getByText("We'll email you when Velvet Tasks Sync opens in Germany. Then we'll delete your email.")).toBeVisible();
+  expect(waiting()).toEqual([{ email, country: "DE", confirmed: 1 }]);
+  await button(page, "Remove my email").click();
+  await expect(page.getByText("Your email is removed.")).toBeVisible();
+  expect(waiting()).toEqual([]);
+  await button(page, "Close").click();
+  await go(page, hash);
+  await expect(page.getByRole("alert")).toHaveText("This link is invalid or has expired.");
 });
 
 test("asking for a refund takes a name, an address and a second look, and sends a copy", async ({ freshPage: page }) => {

@@ -743,6 +743,14 @@ export function createEngineHost(): { attach(port: PortLike): (msg: ToWorker) =>
       case "billingWithdraw":
         await VelvetWasm.billingWithdraw(ownSyncUrl(self.location.origin), req.name.trim(), req.email.trim());
         return null;
+      case "billingWait":
+        await VelvetWasm.billingWait(ownSyncUrl(self.location.origin), req.email.trim(), req.country);
+        return null;
+      case "billingWaitConfirm":
+        return VelvetWasm.billingWaitConfirm(ownSyncUrl(self.location.origin), req.token);
+      case "billingWaitRemove":
+        await VelvetWasm.billingWaitRemove(ownSyncUrl(self.location.origin), req.token);
+        return null;
       case "sessions":
         return withSession(async (x) => JSON.parse(await VelvetWasm.sessions(x.server, x.token)) as unknown);
       case "revokeSession": {

@@ -17,6 +17,9 @@
 //! - `list`: every account. ACCOUNT ID goes into a Stripe customer's metadata
 //!   (`velvet_account`) to link one made in the dashboard.
 //! - `billing-refresh`: asks Stripe again what every account has paid for.
+//! - `waiting`: how many people asked to hear when it opens, by country.
+//! - `tell-waiting <country> --postal <address>`: emails those of one country
+//!   that it is sold there now, and deletes their addresses.
 //! - `orphans`: client ids in the sync database no account owns. Deletes
 //!   nothing.
 
@@ -44,6 +47,8 @@ const USAGE: &str = "usage: velvet-server admin <command>
   comp <email>
   list
   billing-refresh
+  waiting
+  tell-waiting <country> --postal <address>
   orphans";
 
 /// Runs one command (`args` are the words after `admin`) on the databases in
@@ -109,6 +114,27 @@ async fn command(args: &[String], cfg: &Config, out: &mut impl Write) -> Result<
         "billing-refresh" => {
             Parsed::new(rest, &[], &[])?.no_positional()?;
             billing_refresh(state, out).await
+        }
+        "waiting" => {
+            Parsed::new(rest, &[], &[])?.no_positional()?;
+            for (country, n) in state.db.waiting_counts().await.map_err(failed)? {
+                say(out, format!("{country}  {n}"))?;
+            }
+            Ok(())
+        }
+        "tell-waiting" => {
+            let a = Parsed::new(rest, &["--postal"], &[])?;
+            let country = a.one_positional()?;
+            let postal = a.value("--postal").map(str::trim).filter(|p| !p.is_empty());
+            let postal = postal.ok_or(
+                "--postal: give the postal address of whoever sends this. The email has to name it.",
+            )?;
+            let (sent, kept) = billing::tell_waiting(state, country, postal).await?;
+            say(out, format!("Sent {}.", count(sent, "email")))?;
+            match kept {
+                0 => Ok(()),
+                n => Err(format!("{n} couldn't be sent. Run it again for those.")),
+            }
         }
         "orphans" => {
             Parsed::new(rest, &[], &[])?.no_positional()?;

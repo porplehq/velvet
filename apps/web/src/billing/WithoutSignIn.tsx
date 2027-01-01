@@ -1,17 +1,19 @@
-// Cancelling and withdrawing for someone who can't, or doesn't want to, sign in.
-import { type ReactNode, useEffect, useState } from "react";
-import { Alert, Box, Button, Link, TextField, Typography } from "@mui/material";
+// Cancelling, withdrawing and the waiting list for someone who can't, or doesn't want to, sign in.
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Alert, Box, Button, CircularProgress, Link, TextField, Typography } from "@mui/material";
 import { EngineError, type Me } from "../engine/rpc";
 import { errorText } from "../lib/errorText";
 import { OnboardingCard } from "../onboarding/Welcome";
 import { useEngine } from "../state/EngineProvider";
 import { usePlan } from "./Subscription";
-import { CANCEL, NO_SALES, NO_STRIPE, WITHDRAW, orEmail, withdrawText } from "./text";
+import { CANCEL, NO_SALES, NO_STRIPE, WAITING, WITHDRAW, countryName, orEmail, withdrawText } from "./text";
 
 function failure(e: unknown): string {
   switch (e instanceof EngineError ? e.code : undefined) {
     case "token_invalid":
       return CANCEL.invalid;
+    case "already_open":
+      return WAITING.open;
     case "mail_failed":
       return WITHDRAW.failed;
     case "bad_request":
@@ -100,6 +102,50 @@ export function CancelPage({ token, done, onLeave }: { token: string | null; don
           </Button>
         </Buttons>
       </Box>
+    </OnboardingCard>
+  );
+}
+
+/** `#/waiting`: opening the emailed link confirms the address; opening it again is how to take it back. */
+export function WaitingPage({ token, onLeave }: { token: string; onLeave(): void }) {
+  const engine = useEngine();
+  const { busy, error, run } = useAction();
+  const [country, setCountry] = useState<string | null>(null);
+  const [removed, setRemoved] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!engine || asked.current) return;
+    asked.current = true;
+    engine.call<string>({ op: "billingWaitConfirm", token }).then(setCountry, (e: unknown) => setFailed(failure(e)));
+  }, [engine, token]);
+  const remove = () =>
+    run(async () => {
+      await engine!.call({ op: "billingWaitRemove", token });
+      setRemoved(true);
+    });
+  return (
+    <OnboardingCard title={WAITING.title}>
+      {removed ? (
+        <Typography role="status">{WAITING.removed}</Typography>
+      ) : failed !== null ? (
+        <Alert severity="error">{failed}</Alert>
+      ) : country === null ? (
+        <CircularProgress size={20} aria-label="Loading" />
+      ) : (
+        <Typography role="status">{WAITING.done(countryName(country))}</Typography>
+      )}
+      {error !== null && <Alert severity="error">{error}</Alert>}
+      <Buttons>
+        {country !== null && !removed && (
+          <Button onClick={() => void remove()} disabled={busy}>
+            {WAITING.remove}
+          </Button>
+        )}
+        <Button onClick={onLeave} disabled={busy}>
+          Close
+        </Button>
+      </Buttons>
     </OnboardingCard>
   );
 }

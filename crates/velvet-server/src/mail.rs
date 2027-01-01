@@ -123,6 +123,11 @@ pub fn cancel_link(web_url: &str, token: &str) -> String {
     format!("{web_url}/#/cancel?token={token}")
 }
 
+/// `{web_url}/#/waiting?token=<token>`.
+pub fn waiting_link(web_url: &str, token: &str) -> String {
+    format!("{web_url}/#/waiting?token={token}")
+}
+
 /// `{web_url}/#/signup?invite=<code>`.
 pub fn invite_link(web_url: &str, code: &str) -> String {
     format!("{web_url}/#/signup?invite={code}")
@@ -233,6 +238,28 @@ pub fn cancel_mail(web_url: &str, token: &str) -> (&'static str, String) {
     (
         "Cancel your Velvet subscription",
         format!("Open this link to cancel your Velvet subscription:\n\n{link}\n\n{IGNORE}\n"),
+    )
+}
+
+/// Subject and body of the mail that confirms an entry on the waiting list.
+pub fn waiting_mail(web_url: &str, token: &str) -> (&'static str, String) {
+    let link = waiting_link(web_url, token);
+    (
+        "Confirm your email for Velvet Tasks Sync",
+        format!(
+            "Open this link and we'll email you when Velvet Tasks Sync opens in your country:\n\n{link}\n\nThe same link removes your email again.\n\n{IGNORE}\n"
+        ),
+    )
+}
+
+/// Subject and body of the mail once it opened. `postal`: the sender's postal
+/// address, which such a mail has to name.
+pub fn waiting_over_mail(web_url: &str, postal: &str) -> (&'static str, String) {
+    (
+        "Velvet Tasks Sync is now in your country",
+        format!(
+            "You asked us to tell you. You can start here:\n\n{web_url}/#/billing\n\nWe've deleted your email from the list, so this is the only email about it.\n\n{postal}\n"
+        ),
     )
 }
 
