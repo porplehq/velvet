@@ -1559,6 +1559,7 @@ impl From<core::account::SignedIn> for SignedInDto {
 }
 
 /// `GET info`. `signup` is `closed`, `invite` or `open`.
+#[flutter_rust_bridge::frb]
 #[derive(Debug, Clone, PartialEq)]
 pub struct ServerInfoDto {
     pub signup: String,
