@@ -406,8 +406,8 @@ export function SignInFlow({ start, server: initialServer, email: initialEmail, 
     const offer = free && offerText(free.plan, "month", "free", 0);
     const link = free && offer && { code: free.code, consent: consentText(offer), country: free.plan.countries === null ? null : country };
     const submit = () => void run({ op: "signup", server, email, password, invite: invite.trim() || null, free: link });
-    // The terms of who sells sync ask for it; whoever runs their own server decides for themselves. Not sent or kept.
-    const askAge = free !== null || known?.billing === true;
+    // The terms of who sells sync ask for it; whoever runs their own server decides for themselves. Asked until the server is known not to sell it. Not sent or kept.
+    const askAge = free !== null || known?.billing !== false;
     const ready = (!askAge || ofAge) && email.trim() !== "" && longEnough(password) && repeated === password && (free === null || (agreed && isSold(free.plan, country)));
     return (
       <Box component="form" noValidate onSubmit={(e) => {

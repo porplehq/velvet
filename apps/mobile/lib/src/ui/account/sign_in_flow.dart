@@ -491,8 +491,8 @@ class _SignInFlowState extends State<SignInFlow> {
     final closed = known?.signup == 'closed';
     final email = _email.text.trim();
     // The terms of who sells sync ask for it; whoever runs their own server
-    // decides for themselves.
-    final askAge = known?.billing ?? false;
+    // decides for themselves. Asked until the server is known not to sell it.
+    final askAge = known?.billing ?? true;
     final canSubmit =
         !_busy &&
         !closed &&

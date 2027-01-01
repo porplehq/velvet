@@ -759,6 +759,24 @@ void main() {
     expect(_enabled(tester, _submit), isTrue);
   });
 
+  testWidgets('the age is asked when the server does not say what it sells', (
+    tester,
+  ) async {
+    final engine = _engine()
+      ..fail('accountInfo', const VelvetException('network', 'x'));
+    await pumpVelvet(
+      tester,
+      engine,
+      mode: DeviceMode.welcome,
+      serverUrl: _server,
+    );
+    await _tapText(tester, 'Create account');
+    await _fill(tester, server: null);
+    expect(_enabled(tester, _submit), isFalse);
+    await _tapText(tester, "I'm 16 or older.");
+    expect(_enabled(tester, _submit), isTrue);
+  });
+
   testWidgets('signup with confirmation waits for the address', (tester) async {
     final engine = _engine()
       ..serverInfoResult = const ServerInfoDto(
