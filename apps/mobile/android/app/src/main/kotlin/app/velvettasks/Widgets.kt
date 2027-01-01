@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
@@ -157,7 +158,6 @@ abstract class Rows(protected val context: Context) : RemoteViewsService.RemoteV
     /** The circle, title, priority, repeat icon, bell and tags, which both kinds of row have. */
     protected fun RemoteViews.task(r: WidgetData.Row) {
         val done = r.key in taps
-        setImageViewResource(R.id.circle, if (done) R.drawable.widget_done else R.drawable.widget_circle)
         setContentDescription(R.id.circle, if (done) "Completed" else "Mark ${r.title} as completed")
         setTextViewText(R.id.title, r.title)
         show(R.id.repeat, r.repeat)
@@ -168,7 +168,18 @@ abstract class Rows(protected val context: Context) : RemoteViewsService.RemoteV
             setTextViewText(R.id.tags, r.tags.joinToString(" ") { "#$it" })
             setContentDescription(R.id.tags, r.tags.joinToString { "Tag $it" })
         }
-        tap(R.id.circle, WidgetLinks.complete(r.key))
+        val complete = WidgetLinks.complete(r.key)
+        // See layout-v31/widget_tick.xml.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            setCompoundButtonChecked(R.id.circle, done)
+            setOnCheckedChangeResponse(
+                R.id.circle,
+                RemoteViews.RemoteResponse.fromFillInIntent(Intent().setData(complete)),
+            )
+        } else {
+            setImageViewResource(R.id.circle, if (done) R.drawable.widget_done else R.drawable.widget_circle)
+            tap(R.id.circle, complete)
+        }
         tap(R.id.row, WidgetLinks.task(r.id))
     }
 

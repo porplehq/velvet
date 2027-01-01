@@ -12,12 +12,7 @@
         android:layout_height="1dp"
         android:visibility="gone"
         android:contentDescription="@null" />
-    <ImageView
-        android:id="@+id/circle"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:src="@drawable/widget_circle"
-        android:scaleType="center" />
+    <include layout="@layout/widget_tick" />
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"

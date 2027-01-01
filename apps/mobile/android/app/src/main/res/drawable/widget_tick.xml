@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The circle in the middle, not stretched to the view. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <layer-list>
+            <item android:drawable="@drawable/widget_done" android:width="22dp" android:height="22dp" android:gravity="center" />
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item android:drawable="@drawable/widget_circle" android:width="22dp" android:height="22dp" android:gravity="center" />
+        </layer-list>
+    </item>
+</selector>
