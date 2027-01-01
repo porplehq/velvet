@@ -3743,8 +3743,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ServerInfoDto dco_decode_server_info_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return ServerInfoDto(
       signup: dco_decode_String(arr[0]),
       smtp: dco_decode_bool(arr[1]),
@@ -3752,6 +3752,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       version: dco_decode_String(arr[3]),
       push: dco_decode_bool(arr[4]),
       vapidPublicKey: dco_decode_opt_String(arr[5]),
+      billing: dco_decode_bool(arr[6]),
     );
   }
 
@@ -5608,6 +5609,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_version = sse_decode_String(deserializer);
     var var_push = sse_decode_bool(deserializer);
     var var_vapidPublicKey = sse_decode_opt_String(deserializer);
+    var var_billing = sse_decode_bool(deserializer);
     return ServerInfoDto(
       signup: var_signup,
       smtp: var_smtp,
@@ -5615,6 +5617,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       version: var_version,
       push: var_push,
       vapidPublicKey: var_vapidPublicKey,
+      billing: var_billing,
     );
   }
 
@@ -7392,6 +7395,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.version, serializer);
     sse_encode_bool(self.push, serializer);
     sse_encode_opt_String(self.vapidPublicKey, serializer);
+    sse_encode_bool(self.billing, serializer);
   }
 
   @protected

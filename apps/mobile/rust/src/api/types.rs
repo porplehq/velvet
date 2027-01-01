@@ -1733,6 +1733,7 @@ impl From<core::account::SignedIn> for SignedInDto {
 }
 
 /// `GET info`. `signup` is `closed`, `invite` or `open`.
+#[flutter_rust_bridge::frb]
 #[derive(Debug, Clone, PartialEq)]
 pub struct ServerInfoDto {
     pub signup: String,
@@ -1741,6 +1742,9 @@ pub struct ServerInfoDto {
     pub version: String,
     pub push: bool,
     pub vapid_public_key: Option<String>,
+    /// Whether it sells sync.
+    #[frb(default = false)]
+    pub billing: bool,
 }
 
 impl From<core::account::ServerInfo> for ServerInfoDto {
@@ -1752,6 +1756,7 @@ impl From<core::account::ServerInfo> for ServerInfoDto {
             version: i.version,
             push: i.push,
             vapid_public_key: i.vapid_public_key,
+            billing: i.billing,
         }
     }
 }

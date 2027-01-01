@@ -148,8 +148,8 @@ export default function Privacy() {
       <h2>Where your data is</h2>
       <p>Porple is in the United States, and so is our server.</p>
 
-      <h2>Children</h2>
-      <p>Velvet Tasks Sync isn&apos;t meant for anyone under 16. If you think a child has made an account, email us and we&apos;ll delete it.</p>
+      <h2>Age</h2>
+      <p>You must be 16 or older to have a Velvet Tasks Sync account.</p>
 
       <h2>Security</h2>
       <p>

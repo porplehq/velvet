@@ -4154,6 +4154,7 @@ impl SseDecode for crate::api::types::ServerInfoDto {
         let mut var_version = <String>::sse_decode(deserializer);
         let mut var_push = <bool>::sse_decode(deserializer);
         let mut var_vapidPublicKey = <Option<String>>::sse_decode(deserializer);
+        let mut var_billing = <bool>::sse_decode(deserializer);
         return crate::api::types::ServerInfoDto {
             signup: var_signup,
             smtp: var_smtp,
@@ -4161,6 +4162,7 @@ impl SseDecode for crate::api::types::ServerInfoDto {
             version: var_version,
             push: var_push,
             vapid_public_key: var_vapidPublicKey,
+            billing: var_billing,
         };
     }
 }
@@ -6000,6 +6002,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::types::ServerInfoDto {
             self.version.into_into_dart().into_dart(),
             self.push.into_into_dart().into_dart(),
             self.vapid_public_key.into_into_dart().into_dart(),
+            self.billing.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -7857,6 +7860,7 @@ impl SseEncode for crate::api::types::ServerInfoDto {
         <String>::sse_encode(self.version, serializer);
         <bool>::sse_encode(self.push, serializer);
         <Option<String>>::sse_encode(self.vapid_public_key, serializer);
+        <bool>::sse_encode(self.billing, serializer);
     }
 }
 

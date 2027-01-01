@@ -37,6 +37,7 @@ import { ForgotPassword } from "./ForgotPassword";
 import { RepeatPassword, StrengthMeter, longEnough } from "./StrengthMeter";
 import { errorText } from "../lib/errorText";
 
+export const OF_AGE = "I'm 16 or older.";
 export const SAVE_WORDS = "Save these in your password manager. Without them, nobody can recover your tasks.";
 const ROTATED = "This account now uses a different encryption key. A signed-in device shows it.";
 
@@ -120,6 +121,7 @@ export function SignInFlow({ start, server: initialServer, email: initialEmail, 
   const [repeated, setRepeated] = useState("");
   const [country, setCountry] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [ofAge, setOfAge] = useState(false);
   const [invite, setInvite] = useState(initialInvite ?? "");
   const [code, setCode] = useState("");
   const [info, setInfo] = useState<{ server: string; info: ServerInfo } | null>(null);
@@ -404,7 +406,9 @@ export function SignInFlow({ start, server: initialServer, email: initialEmail, 
     const offer = free && offerText(free.plan, "month", "free", 0);
     const link = free && offer && { code: free.code, consent: consentText(offer), country: free.plan.countries === null ? null : country };
     const submit = () => void run({ op: "signup", server, email, password, invite: invite.trim() || null, free: link });
-    const ready = email.trim() !== "" && longEnough(password) && repeated === password && (free === null || (agreed && isSold(free.plan, country)));
+    // The terms of who sells sync ask for it; whoever runs their own server decides for themselves. Asked until the server is known not to sell it. Not sent or kept.
+    const askAge = free !== null || known?.billing !== false;
+    const ready = (!askAge || ofAge) && email.trim() !== "" && longEnough(password) && repeated === password && (free === null || (agreed && isSold(free.plan, country)));
     return (
       <Box component="form" noValidate onSubmit={(e) => {
           e.preventDefault();
@@ -424,6 +428,7 @@ export function SignInFlow({ start, server: initialServer, email: initialEmail, 
             <Agree offer={offer} plan={free.plan} checked={agreed} onChange={setAgreed} disabled={busy} />
           </>
         )}
+        {askAge && <FormControlLabel control={<Checkbox checked={ofAge} onChange={(e) => setOfAge(e.target.checked)} disabled={busy} />} label={OF_AGE} />}
         {showInvite && <TextField label="Invite code" value={invite} onChange={(e) => setInvite(e.target.value)} fullWidth size="small" disabled={busy} spellCheck={false} />}
         {status("Creating your account…")}
         {errorLine}
