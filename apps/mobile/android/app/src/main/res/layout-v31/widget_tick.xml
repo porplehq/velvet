@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A checkbox, as the launcher ticks it itself, without waiting for the app. Widgets can have one since Android 12. -->
+<CheckBox xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/circle"
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:button="@null"
+    android:background="@drawable/widget_tick" />

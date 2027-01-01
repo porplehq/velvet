@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
@@ -127,12 +128,14 @@ class WidgetRowsService : RemoteViewsService() {
 abstract class Rows(protected val context: Context) : RemoteViewsService.RemoteViewsFactory {
     private var items: List<() -> RemoteViews> = emptyList()
     protected var taps: Set<String> = emptySet()
+    protected var gone: Set<String> = emptySet()
     protected var today: LocalDate = LocalDate.now()
 
     protected abstract fun build(data: WidgetData): List<() -> RemoteViews>
 
     override fun onDataSetChanged() {
         taps = WidgetTaps.pending(context)
+        gone = WidgetTaps.gone(context)
         today = LocalDate.now()
         items = WidgetData.read(context)?.let { build(it) } ?: emptyList()
     }
@@ -155,7 +158,6 @@ abstract class Rows(protected val context: Context) : RemoteViewsService.RemoteV
     /** The circle, title, priority, repeat icon, bell and tags, which both kinds of row have. */
     protected fun RemoteViews.task(r: WidgetData.Row) {
         val done = r.key in taps
-        setImageViewResource(R.id.circle, if (done) R.drawable.widget_done else R.drawable.widget_circle)
         setContentDescription(R.id.circle, if (done) "Completed" else "Mark ${r.title} as completed")
         setTextViewText(R.id.title, r.title)
         show(R.id.repeat, r.repeat)
@@ -166,7 +168,18 @@ abstract class Rows(protected val context: Context) : RemoteViewsService.RemoteV
             setTextViewText(R.id.tags, r.tags.joinToString(" ") { "#$it" })
             setContentDescription(R.id.tags, r.tags.joinToString { "Tag $it" })
         }
-        tap(R.id.circle, WidgetLinks.complete(r.key))
+        val complete = WidgetLinks.complete(r.key)
+        // See layout-v31/widget_tick.xml.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            setCompoundButtonChecked(R.id.circle, done)
+            setOnCheckedChangeResponse(
+                R.id.circle,
+                RemoteViews.RemoteResponse.fromFillInIntent(Intent().setData(complete)),
+            )
+        } else {
+            setImageViewResource(R.id.circle, if (done) R.drawable.widget_done else R.drawable.widget_circle)
+            tap(R.id.circle, complete)
+        }
         tap(R.id.row, WidgetLinks.task(r.id))
     }
 
@@ -218,11 +231,21 @@ class ListRows(context: Context, private val widget: Int) : Rows(context) {
             ?: return listOf(header("Choose a list", null), note("This list is gone", WidgetLinks.choose(widget)))
         return buildList {
             add(header(list.name, id))
-            if (list.rows.isEmpty()) add(note("No tasks"))
+            var empty = true
+            // A heading whose first row is gone goes above the next one.
+            var head = false
+            var parentGone = false
             list.rows.forEach { r ->
-                if (r.head) add { heading(r.priority) }
+                head = head || r.head
+                if (!r.sub) parentGone = r.key in gone
+                // Completing a task completes its subtasks.
+                if (r.key in gone || r.sub && parentGone) return@forEach
+                empty = false
+                if (head) add { heading(r.priority) }
+                head = false
                 add { row(r) }
             }
+            if (empty) add(note("No tasks"))
             if (list.more) add(note("Open Velvet to see the rest"))
         }
     }
@@ -263,7 +286,7 @@ class ListRows(context: Context, private val widget: Int) : Rows(context) {
 
 class AgendaRows(context: Context) : Rows(context) {
     override fun build(data: WidgetData): List<() -> RemoteViews> {
-        val rows = data.agenda.rows.filter { it.on != null }
+        val rows = data.agenda.rows.filter { it.on != null && it.key !in gone }
         val past = rows.filter { it.on!! < today }
         val now = rows.filter { it.on == today }
         val later = rows.filter { it.on!! > today }
