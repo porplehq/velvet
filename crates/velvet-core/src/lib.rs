@@ -6,7 +6,11 @@ mod current;
 pub mod engine;
 pub mod error;
 pub mod export;
+pub mod import;
 pub mod import_google;
+pub mod import_microsoft;
+#[cfg(test)]
+mod import_tests;
 pub mod index;
 pub mod iter;
 pub mod join;
@@ -41,6 +45,7 @@ pub mod tw_json;
 pub mod views;
 #[cfg(feature = "native")]
 pub mod waiting;
+mod windows_zones;
 
 pub use error::{Result, VelvetError};
 pub use model::*;

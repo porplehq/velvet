@@ -4,6 +4,7 @@
 
 use crate::error::{Result, VelvetError};
 use crate::export::Restored;
+use crate::import::{ImportOptions, ImportSource, ImportSummary};
 use crate::index::Index;
 use crate::join::{JoinCheck, JoinMode, RemoteSummary};
 use crate::model::{ImportReport, ListKey, MoveTo, NewTask, SortMode, TaskId, TaskPatch};
@@ -98,6 +99,18 @@ pub enum Command {
     ImportTaskwarrior {
         json: String,
     },
+    /// What [`Command::ImportTasks`] would do.
+    PreviewImport {
+        source: ImportSource,
+        data: String,
+        options: ImportOptions,
+    },
+    /// Adds the tasks from another app that aren't here yet.
+    ImportTasks {
+        source: ImportSource,
+        data: String,
+        options: ImportOptions,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -112,6 +125,7 @@ pub enum CommandOutput {
     Import(ImportReport),
     Export(String),
     TwPreview(TwImportPreview),
+    Imported(ImportSummary),
 }
 
 /// The [`VelvetError::InvalidInput`] message of a join that needs a mode:
@@ -989,13 +1003,14 @@ where
 async fn run_command<S: Storage>(store: &mut Store<S>, cmd: Command) -> Result<CommandOutput> {
     use CommandOutput as O;
     // Data from a newer Velvet is read, never changed: only the exports and the
-    // import preview work.
+    // import previews work.
     if store.needs_update()
         && !matches!(
             cmd,
             Command::ExportJson
                 | Command::ExportTaskwarrior
                 | Command::PreviewTaskwarriorImport { .. }
+                | Command::PreviewImport { .. }
         )
     {
         return Err(VelvetError::UpdateRequired);
@@ -1055,6 +1070,16 @@ async fn run_command<S: Storage>(store: &mut Store<S>, cmd: Command) -> Result<C
         Command::ImportTaskwarrior { json } => {
             O::TwPreview(store.import_taskwarrior(&json, true).await?)
         }
+        Command::PreviewImport {
+            source,
+            data,
+            options,
+        } => O::Imported(store.import_tasks(source, &data, options, false).await?),
+        Command::ImportTasks {
+            source,
+            data,
+            options,
+        } => O::Imported(store.import_tasks(source, &data, options, true).await?),
     })
 }
 
@@ -1903,6 +1928,17 @@ mod tests {
             e.exec(Command::PreviewTaskwarriorImport { json: "[]".into() })
                 .await,
             Ok(CommandOutput::TwPreview(_))
+        ));
+        let (source, data) = (ImportSource::MicrosoftToDo, r#"{"lists":[]}"#.to_string());
+        let options = ImportOptions::default();
+        assert!(matches!(
+            e.exec(Command::PreviewImport {
+                source,
+                data,
+                options
+            })
+            .await,
+            Ok(CommandOutput::Imported(_))
         ));
         // Writes and syncs say the same thing.
         let stop = |r: Result<CommandOutput>| {

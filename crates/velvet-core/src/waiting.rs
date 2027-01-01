@@ -35,6 +35,8 @@ fn stored(cmd: &Command) -> bool {
             | Command::PreviewTaskwarriorImport { .. }
             | Command::ImportTaskwarrior { .. }
             | Command::ImportGoogle { .. }
+            | Command::PreviewImport { .. }
+            | Command::ImportTasks { .. }
     )
 }
 

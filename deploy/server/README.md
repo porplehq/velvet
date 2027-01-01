@@ -51,7 +51,7 @@ turn it on together (some of them is a start-up error), and it needs `SMTP_URL` 
 | `REFUND_DAYS`           | `14`    | Days after their first payment in which people can ask for it back. Refunds are made by hand; this is what the texts say. |
 | `REFUND_POLICY_URL`     | unset   | Linked from the texts about refunds. |
 | `TERMS_URL`             | unset   | Linked from the plan page. |
-| `BILLING_COUNTRIES`     | unset   | Where it is sold, as two-letter codes: `US,CA`. The plan page then asks where people live (the answer isn't kept), free links included. Unset: everywhere, and nobody is asked. |
+| `BILLING_COUNTRIES`     | unset   | Where it is sold, as two-letter codes: `US,CA`. The plan page then asks where people live (the answer is kept only for someone who asks for an email when it opens there), free links included. Unset: everywhere, and nobody is asked. |
 | `RENEWAL_GRACE_HOURS`   | `72`    | Sync stays on this long after the paid date. The days below count from its end. |
 | `LAPSE_SYNC_OFF_DAYS`   | `30`    | Until then devices can read but not upload; then sync is off. |
 | `LAPSE_DELETE_DAYS`     | `90`    | Then the server's copy of the tasks is deleted. The account stays. |
@@ -188,6 +188,9 @@ device, or a new `rotate/begin`, clears what it left.
 | `POST billing/cancel/request` | none        | `{email}` → `202`, whether or not the address has an account. If the account ever went to checkout, it gets an email with a link to cancel, which works as long as a reset link. |
 | `POST billing/cancel`  | the emailed link | `{token}` → `{url}`: Stripe's page to cancel. `400 token_invalid` once the link has expired. |
 | `POST billing/withdraw` | none             | `{name, email}` → `202`, whether or not the address has an account: a withdrawal from the contract. `SUPPORT_EMAIL` gets it by email and `email` gets a receipt with the time; the server keeps nothing, and cancels and refunds nothing. That is for you to do in Stripe, once a reply confirms who sent it: refund the last payment in full, which also cancels, or cancel a free trial. `502 mail_failed` if it couldn't be sent to `SUPPORT_EMAIL`. |
+| `POST billing/waiting` | none              | `{email, country}` → `202`: emails a link that puts the address on the list of who to tell once it is sold in `country`. `400 bad_request` where it already is, or without `BILLING_COUNTRIES`. |
+| `POST billing/waiting/confirm` | the emailed link | `{token}` → `{country}`. Works for `UNCONFIRMED_DAYS`, and once confirmed until the address is deleted. `409 already_open` if it is sold there by now, which deletes the address. `400 token_invalid`. |
+| `POST billing/waiting/remove` | the emailed link | `{token}` → `204`: deletes the address. `400 token_invalid`. |
 
 The `billing` routes are there only with billing on. Then `info` has `"billing": true`, and `me` has
 `"billing": {status, interval, free, ends, paid_until, trial_used, sync, sync_message, sync_off_on, delete_on,
@@ -280,6 +283,8 @@ docker compose exec velvet-server velvet-server admin <command>
 | `list` | `EMAIL  VERIFIED  CLIENT ID  SESSIONS  LAST SYNC  ACCOUNT ID`, one row per account. Last sync is the latest use of any of its sessions, in UTC. |
 | `comp <email>` | With billing on: gives the account a free subscription, for good. |
 | `billing-refresh` | With billing on: asks Stripe again what every account has paid for. |
+| `waiting` | How many confirmed addresses wait for it to be sold in their country: `DE  12`, one per line. |
+| `tell-waiting <country> --postal <address>` | Once `country` is in `BILLING_COUNTRIES`: emails each of them that it opened, and deletes each address once its email went out. The email names the postal address you give. Exits 1 if some couldn't be sent; run it again for those. |
 | `orphans` | Client ids in the sync database that no account owns (left from before accounts), one per line, then the count. Deletes nothing. |
 
 Each exits 0, or 1 with the error on stderr.

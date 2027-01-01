@@ -678,6 +678,37 @@ impl<H: Http> AccountApi<H> {
         Ok(())
     }
 
+    /// Asks for an email when it opens in `country`, which is sent a link to
+    /// confirm first.
+    pub async fn wait(&self, email: &str, country: &str) -> Result<()> {
+        let body = json!({ "email": email, "country": country });
+        self.send("POST", "billing/waiting", None, Some(body))
+            .await?;
+        Ok(())
+    }
+
+    /// Confirms that, with the token from the emailed link; the country.
+    pub async fn wait_confirm(&self, token: &str) -> Result<String> {
+        #[derive(Deserialize)]
+        struct Waiting {
+            country: String,
+        }
+        let body = json!({ "token": token });
+        let resp = self
+            .send("POST", "billing/waiting/confirm", None, Some(body))
+            .await?;
+        let Waiting { country } = parse(&resp)?;
+        Ok(country)
+    }
+
+    /// Takes the address the link is for off the list.
+    pub async fn wait_remove(&self, token: &str) -> Result<()> {
+        let body = json!({ "token": token });
+        self.send("POST", "billing/waiting/remove", None, Some(body))
+            .await?;
+        Ok(())
+    }
+
     async fn page(
         &self,
         session: Option<&Session>,

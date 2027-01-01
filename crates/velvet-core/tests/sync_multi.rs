@@ -1153,3 +1153,62 @@ async fn tags_changed_on_two_devices_are_both_kept() {
         assert_eq!(tags, &["from-a", "from-b", "stays"]);
     }
 }
+
+/// Both import, the second before it has synced and after changes in the other
+/// app: what was done to the tasks on the first stays. (Without those changes
+/// both write the same values, which is no conflict.)
+#[tokio::test]
+async fn importing_on_two_devices_undoes_nothing() {
+    use velvet_core::import::{ImportOptions, ImportSource};
+    let Some(srv) = spawn_velvet_server() else {
+        return;
+    };
+    const FILE: &str = include_str!("fixtures/microsoft_todo_small.json");
+    let import = async |d: &mut Device, file: &str| {
+        let options = ImportOptions { completed: false };
+        let source = ImportSource::MicrosoftToDo;
+        let done = d.store.import_tasks(source, file, options, true).await;
+        assert_eq!(done.unwrap().tasks, 6);
+    };
+    let find = |d: &Device, title: &str| {
+        let mut tasks = d.store.index().tasks.values();
+        tasks.find(|t| t.title == title).unwrap().clone()
+    };
+    let k = Account::new(&srv).await;
+    let (mut a, mut b) = (Device::new(&k).await, Device::new(&k).await);
+    import(&mut a, FILE).await;
+    a.sync().await;
+    let [ferns, plumber, bins, kitchen] =
+        ["Water the ferns", "Call the plumber", "Bins out", "Kitchen"].map(|t| find(&a, t).id);
+    a.store.complete(plumber).await.unwrap();
+    a.store.delete_task(kitchen).await.unwrap();
+    let next = a.store.complete(bins).await.unwrap().unwrap();
+    let patch = TaskPatch {
+        title: Some("Edited".into()),
+        priority: Some(None),
+        ..Default::default()
+    };
+    a.store.update_task(ferns, patch).await.unwrap();
+    let home = ListKey::Named("Home".into());
+    a.store.rename_list(&home, "House").await.unwrap();
+    let wanted = a.store.index().clone();
+    a.sync().await;
+
+    let changed = FILE
+        .replace("Water the ferns", "Water the plants")
+        .replace(r#""displayName": "Home""#, r#""displayName": "Household""#);
+    import(&mut b, &changed).await;
+    for _ in 0..2 {
+        b.sync().await;
+        a.sync().await;
+    }
+    for d in [&a, &b] {
+        let index = d.store.index();
+        assert_eq!(index.tasks, wanted.tasks);
+        assert_eq!(index.lists, wanted.lists);
+        assert_eq!(
+            index.task(next).unwrap().list,
+            ListKey::Named("House".into())
+        );
+    }
+}

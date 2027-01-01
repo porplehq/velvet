@@ -15,7 +15,7 @@ export default function Privacy() {
         encrypted on your device before they reach us, and we can&apos;t read them.
       </p>
       <p>
-        This policy covers velvettasks.app and get.velvettasks.app, the Velvet Tasks apps and Velvet Tasks Sync, our paid sync service. If you sync with a server that you or
+        This policy covers <a href="https://velvettasks.app">velvettasks.app</a> and <a href="https://get.velvettasks.app">get.velvettasks.app</a>, the Velvet Tasks apps and Velvet Tasks Sync, our paid sync service. If you sync with a server that you or
         someone else runs, that person is responsible for the data on it, not us.
       </p>
 
@@ -29,7 +29,7 @@ export default function Privacy() {
       <h2>What Velvet Tasks Sync stores</h2>
       <ul>
         <li>
-          <strong>Your account:</strong> your email address, whether you confirmed it, a scrambled (hashed) form of your password, random account ids, and when the account was
+          <strong>Your account:</strong> your email address, whether you confirmed it, a scrambled (hashed) form of your password, random account IDs (they don&apos;t say who you are), and when the account was
           made.
         </li>
         <li>
@@ -46,19 +46,24 @@ export default function Privacy() {
           <strong>Links and codes:</strong> short-lived records of email confirmation, password reset and device setup links.
         </li>
         <li>
-          <strong>Your subscription:</strong> its status, plan and dates, Stripe&apos;s ids for you, and a record of the notices we sent you about it.
+          <strong>Your subscription:</strong> its status, plan and dates, the IDs Stripe uses for you and your subscription, and a record of the notices we sent you about it.
+        </li>
+        <li>
+          <strong>If you ask us to email you when it opens in your country:</strong> your email address, that country, and when you asked and confirmed. You don&apos;t need an
+          account for this, and we use it for nothing else.
         </li>
       </ul>
 
       <h2>IP addresses and logs</h2>
       <p>
-        Our server holds your IP address in memory for a short time to stop repeated sign-in attempts. The sync software doesn&apos;t write it to its logs. Those logs record
+        Our server holds your IP address in memory for a short time to stop repeated attempts, such as guessing passwords. The sync software doesn&apos;t write it to its logs. Those logs record
         events such as an error or a device connecting, with an internal account number, and we keep them for 30 days.
       </p>
 
       <h2>Payments</h2>
       <p>
-        Velvet Tasks Sync is sold through Link, a service of Stripe. Link is the seller on your receipt, and it handles payment, tax, receipts and payment support. We never see
+        Velvet Tasks Sync is sold through <a href="https://link.com">Link</a>, a service of Stripe, our payment company. Link is the seller on your receipt and bank statement, and it
+        handles payment, tax, receipts and payment support. We never see
         your full card number. Stripe shows us your email address and your order and payment history so that we can run your subscription.{" "}
         <a href="https://stripe.com/privacy">Stripe&apos;s privacy policy</a> covers what it does with your payment details.
       </p>
@@ -72,7 +77,7 @@ export default function Privacy() {
       <h2>Who helps us run the service</h2>
       <ul>
         <li>
-          <strong>Amazon Web Services</strong> hosts the sync server and its backups in the United States, and sends account emails.
+          <strong>Amazon Web Services</strong> hosts the sync server and its backups in the United States, and sends our emails.
         </li>
         <li>
           <strong>Stripe and Link</strong> handle payments.
@@ -88,7 +93,7 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Google ML Kit</strong> reads QR codes in the Android app. The picture stays on your device, but ML Kit sends Google technical data such as your device model,
-          the app&apos;s version, an id for the installation, and how well scanning worked.{" "}
+          the app&apos;s version, an ID for that installation of the app, and how well scanning worked.{" "}
           <a href="https://developers.google.com/ml-kit/android-data-disclosure">Google lists what it collects.</a>
         </li>
       </ul>
@@ -100,7 +105,7 @@ export default function Privacy() {
       <h2>Why we&apos;re allowed to use this data</h2>
       <p>
         If you&apos;re in the EU or UK, the law asks us to name our reasons. We use account, device and subscription data to provide the service you signed up for. We use IP
-        addresses and logs because we have a legitimate interest in keeping the service safe and working. We send notifications because you turned them on. We keep records of
+        addresses and logs because we have a legitimate interest in keeping the service safe and working. We send notifications because you turned them on, and an email about your country because you asked for it. We keep records of
         subscription notices because consumer law requires them.
       </p>
 
@@ -121,6 +126,10 @@ export default function Privacy() {
           <strong>Accounts never confirmed:</strong> removed after 7 days, unless they already hold synced tasks.
         </li>
         <li>
+          <strong>Your email, if you asked to hear when it opens in your country:</strong> until we&apos;ve told you, or you remove it with the link in our email. Never
+          confirmed: 7 days.
+        </li>
+        <li>
           <strong>A push address that isn&apos;t renewed:</strong> removed after 30 days.
         </li>
         <li>
@@ -134,7 +143,7 @@ export default function Privacy() {
         yourself: export your tasks in Settings, or delete your account in Settings under Account and devices. For anything else, email <Email />. We&apos;ll answer within one
         month. If you&apos;re in the EU or UK, you can also complain to your data protection authority.
       </p>
-      <p>To delete your payment details, ask Link. That also cancels subscriptions bought through it.</p>
+      <p>To delete your payment details, ask <a href="https://support.link.com/topics/sold-through-link">Link</a>. That also cancels subscriptions bought through it.</p>
 
       <h2>Where your data is</h2>
       <p>Porple is in the United States, and so is our server.</p>

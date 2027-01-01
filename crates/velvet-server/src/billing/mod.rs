@@ -40,6 +40,7 @@ use stripe::{Client, StripeError};
 
 const MINUTE: Duration = Duration::from_secs(60);
 const HOUR: Duration = Duration::from_secs(60 * 60);
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const HOUR_MS: i64 = 60 * 60 * 1000;
 const DAY_MS: i64 = 24 * HOUR_MS;
 /// Most bytes in a webhook's body.
@@ -1189,6 +1190,127 @@ pub(crate) async fn withdraw(State(state): State<Arc<AppState>>, req: Request) -
     let (subject, body) = text::withdrawal_receipt(&service.cfg, &withdrawal);
     state.send_mail(email, subject, body);
     Ok(StatusCode::ACCEPTED.into_response())
+}
+
+/// The most emails a day to one address about the waiting list: anyone can type
+/// in anyone's.
+const MAX_WAITING_MAILS: u32 = 3;
+
+/// The most entries on the waiting list an hour, from everyone together: each
+/// sends an email, and other people wait for theirs.
+const MAX_WAITING: u32 = 300;
+
+#[derive(Deserialize)]
+struct WaitBody {
+    email: String,
+    country: String,
+}
+
+/// `POST billing/waiting {email, country}`, for anyone: emails a link that puts
+/// the address on the list of who to tell when it opens in `country`.
+pub(crate) async fn wait(State(state): State<Arc<AppState>>, req: Request) -> ApiResult {
+    let service = service(&state)?;
+    limit_stranger(&state, &req, "waiting-ip")?;
+    let WaitBody { email, country } = read_json(req.into_body()).await?;
+    let email =
+        normalize_new_email(&email).map_err(|code| ApiError::new(StatusCode::BAD_REQUEST, code))?;
+    let code = country.len() == 2 && country.bytes().all(|b| b.is_ascii_uppercase());
+    if !code || sold_in(service, &country) {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "bad_request"));
+    }
+    let accepted = Ok(StatusCode::ACCEPTED.into_response());
+    let key = format!("waiting:{email}");
+    if !state.limiter.check(&key, MAX_WAITING_MAILS, DAY) {
+        return accepted;
+    }
+    limit(&state, "waiting", MAX_WAITING, HOUR)?;
+    let token = state
+        .db
+        .add_waiting(&email, &country, state.now_ms())
+        .await?;
+    let (subject, body) = mail::waiting_mail(&state.cfg.web_url, &token);
+    state.send_mail(email, subject, body);
+    accepted
+}
+
+fn sold_in(service: &Service, country: &str) -> bool {
+    let has = |sold: &Vec<String>| sold.iter().any(|c| c == country);
+    service.cfg.countries.as_ref().is_none_or(has)
+}
+
+#[derive(Deserialize)]
+struct WaitLink {
+    token: String,
+}
+
+async fn wait_link(state: &AppState, req: Request) -> Result<String, ApiError> {
+    service(state)?;
+    let ip = client_ip(state.cfg.trust_forwarded, req.headers(), req.extensions());
+    limit(state, &format!("waiting-open:{ip}"), 10, MINUTE)?;
+    let WaitLink { token } = read_json(req.into_body()).await?;
+    Ok(token)
+}
+
+/// `POST billing/waiting/confirm {token}` -> `{country}`, with the emailed
+/// link's token. It can be opened again. `409 already_open` once it is sold there:
+/// the person knows now, so the address goes.
+pub(crate) async fn wait_confirm(State(state): State<Arc<AppState>>, req: Request) -> ApiResult {
+    let token = wait_link(&state, req).await?;
+    let service = service(&state)?;
+    if let Some((email, country)) = state.db.waiting(&token).await?
+        && sold_in(service, &country)
+    {
+        state.db.forget_waiting(&email, &country).await?;
+        return Err(ApiError::new(StatusCode::CONFLICT, "already_open"));
+    }
+    let now = state.now_ms();
+    let after = now - state.cfg.limits.unconfirmed.as_millis() as i64;
+    match state.db.confirm_waiting(&token, after, now).await? {
+        Some(country) => Ok(json_response(StatusCode::OK, json!({ "country": country }))),
+        None => Err(ApiError::new(StatusCode::BAD_REQUEST, "token_invalid")),
+    }
+}
+
+/// `POST billing/waiting/remove {token}`: takes the address off the list.
+pub(crate) async fn wait_remove(State(state): State<Arc<AppState>>, req: Request) -> ApiResult {
+    let token = wait_link(&state, req).await?;
+    match state.db.remove_waiting(&token).await? {
+        true => Ok(StatusCode::NO_CONTENT.into_response()),
+        false => Err(ApiError::new(StatusCode::BAD_REQUEST, "token_invalid")),
+    }
+}
+
+/// Emails everyone who waits for `country` that it is sold there now, and
+/// forgets each address once its email went out: (sent, failed).
+pub(crate) async fn tell_waiting(
+    state: &AppState,
+    country: &str,
+    postal: &str,
+) -> Result<(u64, u64), String> {
+    let service = state.billing.as_ref().ok_or("Billing is off.")?;
+    let mailer = state.mailer.as_ref().ok_or("Email is off.")?;
+    if !sold_in(service, country) {
+        return Err(format!("{country} isn't in BILLING_COUNTRIES."));
+    }
+    let failed = |e: DbError| format!("using the database failed: {e}");
+    let (subject, body) = mail::waiting_over_mail(&state.cfg.web_url, postal);
+    let (mut sent, mut kept) = (0, 0);
+    for email in state.db.waiting_for(country).await.map_err(failed)? {
+        // One at a time, so that a stop tells at most one person twice.
+        if let Err(e) = mailer.send(&email, subject, &body).await {
+            let error = crate::redact_recipient(&format!("{e:#}"), &email);
+            warn!(%error, "an email to the waiting list failed");
+            kept += 1;
+            continue;
+        }
+        state
+            .db
+            .forget_waiting(&email, country)
+            .await
+            .map_err(failed)?;
+        sent += 1;
+    }
+    Ok((sent, kept))
 }
 
 /// The Stripe customer an event is about.

@@ -178,6 +178,9 @@ export type Request = { id: number } & (
   /** The address of Stripe's page to cancel, with the emailed link's token. */
   | { op: "billingCancel"; token: string }
   | { op: "billingWithdraw"; name: string; email: string }
+  /** Asks for an email when it opens in `country`. The emailed link's token confirms that (resolves to the country) or takes it back. */
+  | { op: "billingWait"; email: string; country: string }
+  | { op: "billingWaitConfirm" | "billingWaitRemove"; token: string }
   | { op: "sessions" }
   /** `sessionId`: a `SessionInfo` id (`id` is the request's own). */
   | { op: "revokeSession"; sessionId: number }

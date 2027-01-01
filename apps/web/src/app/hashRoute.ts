@@ -4,9 +4,10 @@ import { useSyncExternalStore } from "react";
  * The pages the server's emailed links open: `#/verify?token=…`, `#/reset?token=…`, `#/signup[?invite=…]`, `#/billing`.
  * Stripe's pages come back to `#/billing/done` or `#/billing/cancelled`; `#/free/<code>` is a link to a free account.
  * `#/cancel` and `#/withdraw` work without signing in; Stripe's page to cancel comes back to `#/cancel/done`.
+ * `#/waiting?token=…`: on the list of who to tell when it opens in their country.
  */
 export type HashRoute =
-  | { page: "verify" | "reset"; token: string }
+  | { page: "verify" | "reset" | "waiting"; token: string }
   | { page: "signup"; invite: string | null }
   | { page: "billing"; back: boolean; code: string | null }
   | { page: "cancel"; token: string | null; done: boolean }
@@ -17,7 +18,7 @@ export const openBilling = () => {
   location.hash = "#/billing";
 };
 
-/** The link page `hash` names; null for anything else (a verify or reset link without a token too). Extra parameters are ignored. */
+/** The link page `hash` names; null for anything else (a link that needs a token and has none too). Extra parameters are ignored. */
 export function parseHashRoute(hash: string): HashRoute | null {
   if (!hash.startsWith("#/")) return null;
   const rest = hash.slice(2);
@@ -41,7 +42,8 @@ export function parseHashRoute(hash: string): HashRoute | null {
     case "withdraw":
       return { page: "withdraw" };
     case "verify":
-    case "reset": {
+    case "reset":
+    case "waiting": {
       const token = params.get("token");
       return token ? { page: path, token } : null;
     }
