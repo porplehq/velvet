@@ -17,6 +17,7 @@
  * and review the changed images before committing them. To run the check alone: `npx playwright test --project=visual`.
  * Set `VELVET_VISUAL=1` to run the project on CI or on a non-Windows machine.
  */
+import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import type { Command } from "../src/core/generated/Command";
 import type { CommandOutput } from "../src/core/generated/CommandOutput";
@@ -289,6 +290,20 @@ visual("settings dialog, local only", { paired: false }, async ({ page, shot }) 
   await page.getByRole("dialog", { name: "Settings" }).waitFor();
   await stubAboutValues(page);
   await shot("dialog-settings-local");
+});
+
+visual("import dialog", { seed: false }, async ({ page, shot }) => {
+  await page.getByRole("button", { name: "Import from another app" }).click();
+  await page.getByRole("dialog", { name: "Import from another app" }).waitFor();
+  await shot("dialog-import");
+});
+
+visual("import preview", { seed: false }, async ({ page, shot }) => {
+  await page.getByRole("button", { name: "Import from another app" }).click();
+  const file = path.resolve(import.meta.dirname, "../../../crates/velvet-core/tests/fixtures/microsoft_todo_small.json");
+  await page.getByLabel("Microsoft To Do export file").setInputFiles(file);
+  await page.getByTestId("import-preview").waitFor();
+  await shot("dialog-import-preview");
 });
 
 visual("top bar, local only", { paired: false }, async ({ page, shot }) => {

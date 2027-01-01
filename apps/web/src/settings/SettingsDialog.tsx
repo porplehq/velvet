@@ -26,7 +26,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** `serverVersion`: the signed-in server's version; null when signed out or not known yet. */
-export function SettingsDialog({ open, onClose, serverVersion }: { open: boolean; onClose(): void; serverVersion: string | null }) {
+export function SettingsDialog({ open, onClose, onImport, serverVersion }: { open: boolean; onClose(): void; onImport(): void; serverVersion: string | null }) {
   const { mode } = useDeviceMode();
   const [prefs, setPrefs] = usePrefs();
   // A sign-in started in the local panel keeps it up until the flow ends, even once the device has an account.
@@ -63,7 +63,7 @@ export function SettingsDialog({ open, onClose, serverVersion }: { open: boolean
           </TextField>
         </Section>
         <Section title="Data">
-          <ImportExport />
+          <ImportExport onImport={onImport} />
         </Section>
         <Section title="About">
           <AboutLinks serverVersion={serverVersion} />
