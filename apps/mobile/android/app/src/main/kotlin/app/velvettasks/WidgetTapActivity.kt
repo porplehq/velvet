@@ -50,8 +50,12 @@ class WidgetTapActivity : Activity() {
      * takes seconds on a phone, so the row goes without waiting for it.
      */
     private fun complete(key: String) {
-        if (!WidgetTaps.add(applicationContext, key)) return
         val app = applicationContext
+        if (!WidgetTaps.add(app, key)) {
+            // The launcher has just unticked the box; the task is still being completed.
+            VelvetAndroidPlugin.refreshWidgets(app)
+            return
+        }
         VelvetAndroidPlugin.refreshWidgets(app)
         // A little late, so that the row's time is up for certain.
         Handler(Looper.getMainLooper())
