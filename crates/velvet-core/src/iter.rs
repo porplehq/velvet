@@ -1268,6 +1268,44 @@ mod next_anchor_test {
     }
 
     #[test]
+    fn the_31st_or_the_last_day() {
+        let on = |rest: &str, from: DateTime<Utc>, count| {
+            let iter = format!("FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1{rest}");
+            next(&iter, IterType::FixedPlus, from, from, count, New_York)
+        };
+        // At 9:00 on the clock, before and after it changes, and in a leap year.
+        for (from, want) in [
+            (ny(2027, 1, 31, 9, 0), ny(2027, 2, 28, 9, 0)),
+            (ny(2027, 2, 28, 9, 0), ny(2027, 3, 31, 9, 0)),
+            (ny(2027, 3, 31, 9, 0), ny(2027, 4, 30, 9, 0)),
+            (ny(2028, 1, 31, 9, 0), ny(2028, 2, 29, 9, 0)),
+        ] {
+            assert_eq!(on("", from, 1), Some(want), "{from}");
+        }
+        for (days, day, feb, leap_feb) in [("28,29", 29, 28, 29), ("28,29,30", 30, 28, 29)] {
+            let iter = format!("FREQ=MONTHLY;BYMONTHDAY={days};BYSETPOS=-1");
+            let after = |from| next(&iter, IterType::FixedPlus, from, from, 1, New_York);
+            for (from, want) in [
+                (ny(2027, 1, day, 9, 0), ny(2027, 2, feb, 9, 0)),
+                (ny(2027, 2, feb, 9, 0), ny(2027, 3, day, 9, 0)),
+                (ny(2027, 3, day, 9, 0), ny(2027, 4, day, 9, 0)),
+                (ny(2028, 1, day, 9, 0), ny(2028, 2, leap_feb, 9, 0)),
+            ] {
+                assert_eq!(after(from), Some(want), "{iter} {from}");
+            }
+        }
+        assert_eq!(
+            on(";INTERVAL=2", ny(2026, 12, 31, 9, 0), 1),
+            Some(ny(2027, 2, 28, 9, 0))
+        );
+        let jan = ny(2027, 1, 31, 9, 0);
+        assert!(on(";COUNT=3", jan, 2).is_some());
+        assert_eq!(on(";COUNT=3", jan, 3), None);
+        assert!(on(";UNTIL=20270301T045959Z", jan, 1).is_some());
+        assert_eq!(on(";UNTIL=20270228T045959Z", jan, 1), None);
+    }
+
+    #[test]
     fn count_ends() {
         let t = |c| {
             next(
