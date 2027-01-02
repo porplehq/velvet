@@ -201,7 +201,6 @@ class FakePolicy implements ReminderPolicy {
 class FakePermissionPlatform implements PermissionPlatform {
   bool notificationsOn = false;
   bool exactOn = false;
-  bool batteryOn = false;
   final List<String> calls = [];
 
   @override
@@ -220,15 +219,6 @@ class FakePermissionPlatform implements PermissionPlatform {
   Future<bool> requestExactAlarms() async {
     calls.add('requestExact');
     return exactOn;
-  }
-
-  @override
-  Future<bool> batteryExempt() async => batteryOn;
-
-  @override
-  Future<bool> requestBatteryExempt() async {
-    calls.add('requestBattery');
-    return batteryOn;
   }
 
   @override

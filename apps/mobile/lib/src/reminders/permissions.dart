@@ -3,17 +3,15 @@ import 'package:permission_handler/permission_handler.dart' as ph;
 
 import '../state/settings.dart';
 
-/// What the system says about the three permissions reminders rely on.
+/// What the system says about the two permissions reminders rely on.
 class PermissionStates {
   const PermissionStates({
     required this.notifications,
     required this.exactAlarms,
-    required this.batteryExempt,
   });
 
   final bool notifications;
   final bool exactAlarms;
-  final bool batteryExempt;
 }
 
 /// The system side of [Permissions]; tests replace it.
@@ -27,10 +25,6 @@ abstract class PermissionPlatform {
   /// Opens the "Alarms & reminders" system screen and returns when the person
   /// comes back. True when allowed afterwards.
   Future<bool> requestExactAlarms();
-  Future<bool> batteryExempt();
-
-  /// Shows the system prompt. True when exempt afterwards.
-  Future<bool> requestBatteryExempt();
 
   /// The app's page in system settings.
   Future<void> openAppSettings();
@@ -55,22 +49,14 @@ class PlatformPermissions implements PermissionPlatform {
       (await ph.Permission.scheduleExactAlarm.request()).isGranted;
 
   @override
-  Future<bool> batteryExempt() =>
-      ph.Permission.ignoreBatteryOptimizations.isGranted;
-
-  @override
-  Future<bool> requestBatteryExempt() async =>
-      (await ph.Permission.ignoreBatteryOptimizations.request()).isGranted;
-
-  @override
   Future<void> openAppSettings() async {
     await ph.openAppSettings();
   }
 }
 
-/// Asks for the notification, exact-alarm and battery permissions, each once
-/// on its own (recorded in [AppSettings]), and again only when the person
-/// taps Allow in Settings.
+/// Asks for the notification and exact-alarm permissions, each once on its
+/// own (recorded in [AppSettings]), and again only when the person taps Allow
+/// in Settings.
 class Permissions {
   Permissions(
     this._settings,
@@ -88,7 +74,6 @@ class Permissions {
   Future<PermissionStates> states() async => PermissionStates(
     notifications: await _platform.notifications(),
     exactAlarms: await _platform.exactAlarms(),
-    batteryExempt: await _platform.batteryExempt(),
   );
 
   /// The system notification prompt (Android 13 and later), once.
@@ -118,24 +103,6 @@ class Permissions {
     if (go) await _platform.requestExactAlarms();
   }
 
-  /// Explains, then asks to be left out of battery optimisation, once.
-  Future<void> ensureBatteryExemption() async {
-    if (_settings.askedBatteryOpt) return;
-    final ctx = _context();
-    if (ctx == null) return;
-    if (await _platform.batteryExempt() || !ctx.mounted) return;
-    _settings.askedBatteryOpt = true;
-    final go = await _explain(
-      ctx,
-      title: 'Battery',
-      text:
-          'Let Velvet run in the background so reminders and sync stay on '
-          'schedule.',
-      button: 'Allow',
-    );
-    if (go) await _platform.requestBatteryExempt();
-  }
-
   /// Settings buttons. These always act, whatever was asked before.
   Future<void> grantNotifications() async {
     _settings.askedNotifications = true;
@@ -148,11 +115,6 @@ class Permissions {
   Future<void> grantExact() async {
     _settings.askedExactAlarm = true;
     await _platform.requestExactAlarms();
-  }
-
-  Future<void> grantBattery() async {
-    _settings.askedBatteryOpt = true;
-    await _platform.requestBatteryExempt();
   }
 
   Future<bool> _explain(

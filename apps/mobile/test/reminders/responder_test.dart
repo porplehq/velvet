@@ -112,11 +112,12 @@ void main() {
       'POST_NOTIFICATIONS',
       'SCHEDULE_EXACT_ALARM',
       'RECEIVE_BOOT_COMPLETED',
-      'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
     ]) {
       expect(xml, contains('android.permission.$p'));
     }
     expect(xml, isNot(contains('USE_EXACT_ALARM')));
+    // Google Play limits which apps may ask for it.
+    expect(xml, isNot(contains('REQUEST_IGNORE_BATTERY_OPTIMIZATIONS')));
     for (final c in [
       'ScheduledNotificationReceiver',
       'ScheduledNotificationBootReceiver',

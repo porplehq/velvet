@@ -41,18 +41,14 @@ void main() {
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.textContaining('Not allowed. Shows your reminders'), findsOne);
     expect(find.textContaining('Allowed. Lets reminders arrive'), findsOne);
-    expect(
-      find.textContaining('Not allowed. Lets reminders and sync'),
-      findsOne,
-    );
     // A button only where the permission is missing.
-    expect(find.text('Allow'), findsNWidgets(2));
+    expect(find.text('Allow'), findsOneWidget);
 
     platform.notificationsOn = true;
     await tester.tap(find.text('Allow').first);
     await tester.pumpAndSettle();
     expect(platform.calls, ['requestNotifications']);
-    expect(find.text('Allow'), findsOneWidget);
+    expect(find.text('Allow'), findsNothing);
     expect(find.textContaining('Allowed. Shows your reminders'), findsOne);
   });
 }

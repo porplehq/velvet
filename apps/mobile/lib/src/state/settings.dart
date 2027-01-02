@@ -314,9 +314,6 @@ class AppSettings extends ChangeNotifier {
   bool get askedExactAlarm => _prefs.getBool('askedExactAlarm') ?? false;
   set askedExactAlarm(bool v) => _put('askedExactAlarm', v);
 
-  bool get askedBatteryOpt => _prefs.getBool('askedBatteryOpt') ?? false;
-  set askedBatteryOpt(bool v) => _put('askedBatteryOpt', v);
-
   /// Instant sync (UnifiedPush) is wanted; on until the person turns it off.
   bool get instantSync => _prefs.getBool('instantSync') ?? true;
   set instantSync(bool v) => _put('instantSync', v);
