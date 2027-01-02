@@ -111,6 +111,22 @@ mod unix {
             now - Duration::days(40),
         );
         add(
+            case(
+                "last_of_28_to_31",
+                "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1",
+                "fixed",
+            ),
+            ny(2027, 1, 31, 9, 0),
+        );
+        add(
+            case(
+                "fixed_plus_last_of_28_to_31",
+                "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1",
+                "fixed+",
+            ),
+            now - Duration::days(70),
+        );
+        add(
             case("fixed_plus_nth_weekday", "FREQ=MONTHLY;BYDAY=2TU", "f+"),
             now - Duration::days(70),
         );

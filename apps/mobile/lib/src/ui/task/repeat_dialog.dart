@@ -212,7 +212,10 @@ class _RepeatPageState extends State<_RepeatPage> {
     final page = cardColor(s);
     final plural = _form.interval != 1;
     final loc = MaterialLocalizations.of(context);
-    final now = tz.TZDateTime.from(VelvetScope.of(context).clock.now(), tz.local);
+    final now = tz.TZDateTime.from(
+      VelvetScope.of(context).clock.now(),
+      tz.local,
+    );
     final hasTime = _start.hour != null && _start.minute != null;
     final end = parseYmd(_form.endOn);
     const gap = SizedBox(height: 16);
@@ -320,13 +323,11 @@ class _RepeatPageState extends State<_RepeatPage> {
                     _RadioRow<MonthlyKind>(
                       value: MonthlyKind.day,
                       semanticLabel:
-                          'Monthly on day ${int.parse(_start.ymd.substring(8))}',
+                          'Monthly on day ${monthDayOf(_form, _start.ymd)}',
                       onSelect: () =>
                           _set(_form.copyWith(monthlyKind: MonthlyKind.day)),
                       child: _OutlinedBox(
-                        child: Text(
-                          'Day ${int.parse(_start.ymd.substring(8))}',
-                        ),
+                        child: Text('Day ${monthDayOf(_form, _start.ymd)}'),
                       ),
                     ),
                     _RadioRow<MonthlyKind>(

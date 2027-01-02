@@ -36,6 +36,25 @@ void main() {
       expect(ruleEquals(formToRule(form, start), r), isTrue);
     });
 
+    test('keeps the 31st when edited in a shorter month', () {
+      int dayOf(RepeatForm form, String ymd) =>
+          (formToRule(form, ymd).monthly! as MonthlyByDto_DayOfMonth).field0;
+      final form = ruleToForm(
+        presetRule(Preset.monthly, '2027-01-31'),
+        '2027-02-28',
+      );
+      expect(dayOf(form, '2027-02-28'), 31);
+      expect(dayOf(form, '2027-02-27'), 27);
+      expect(dayOf(form, '2028-02-28'), 28); // a leap year
+      final fresh = defaultForm('2027-02-28').copyWith(freq: FreqDto.monthly);
+      expect(dayOf(fresh, '2027-02-28'), 28);
+      final mid = ruleToForm(
+        presetRule(Preset.monthly, '2027-01-15'),
+        '2027-01-31',
+      );
+      expect(dayOf(mid, '2027-01-31'), 31);
+    });
+
     test('a daily rule opens with no weekdays', () {
       final f = ruleToForm(rule(FreqDto.daily), start);
       expect(f.freq, FreqDto.daily);

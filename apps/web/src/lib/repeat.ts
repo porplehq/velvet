@@ -16,6 +16,8 @@ export type RepeatForm = {
   interval: number;
   weekdays: Weekday[];
   monthlyKind: "day" | "nth";
+  /** The day of the month of the rule being edited, if it has one. */
+  monthDay: number | null;
   endKind: "never" | "on" | "after";
   endOn: string;
   endAfter: number;
@@ -41,6 +43,13 @@ export function nthWeekdayOf(ymd: string): { n: number; weekday: Weekday } {
   return { n: n > 4 ? -1 : n, weekday: WEEKDAY_CODES[weekdayOf(ymd)] };
 }
 
+/** The day that a monthly repeat from `ymd` is on. A rule for the 31st keeps it in a shorter month, where it is on the last day. */
+export function monthDayOf(f: Pick<RepeatForm, "monthDay">, ymd: string): number {
+  const { y, m, d } = parts(ymd);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return d === last ? Math.max(d, f.monthDay ?? 0) : d;
+}
+
 const ordinal = (n: number): string => (n === -1 ? "last" : ["", "1st", "2nd", "3rd", "4th"][n]);
 const dayName = (code: Weekday): string => WEEKDAY_NAMES[WEEKDAY_CODES.indexOf(code)] ?? code;
 
@@ -50,7 +59,7 @@ export const nthLabel = (ymd: string): string => {
 };
 
 export function defaultForm(startsYmd: string): RepeatForm {
-  return { freq: "Daily", interval: 1, weekdays: [], monthlyKind: "day", endKind: "never", endOn: addMonth(startsYmd), endAfter: 30 };
+  return { freq: "Daily", interval: 1, weekdays: [], monthlyKind: "day", monthDay: null, endKind: "never", endOn: addMonth(startsYmd), endAfter: 30 };
 }
 
 export function ruleToForm(rule: RepeatRule, startsYmd: string): RepeatForm {
@@ -62,6 +71,7 @@ export function ruleToForm(rule: RepeatRule, startsYmd: string): RepeatForm {
     interval: rule.interval,
     weekdays: [...rule.weekdays],
     monthlyKind: rule.monthly && "NthWeekday" in rule.monthly ? "nth" : "day",
+    monthDay: rule.monthly && "DayOfMonth" in rule.monthly ? rule.monthly.DayOfMonth : null,
     endKind: end === "Never" ? "never" : "On" in end ? "on" : "after",
     endOn: typeof end === "object" && "On" in end ? end.On : base.endOn,
     endAfter: typeof end === "object" && "After" in end ? end.After : base.endAfter,
@@ -70,7 +80,7 @@ export function ruleToForm(rule: RepeatRule, startsYmd: string): RepeatForm {
 
 export function formToRule(f: RepeatForm, startsYmd: string): RepeatRule {
   let monthly: MonthlyBy | null = null;
-  if (f.freq === "Monthly") monthly = f.monthlyKind === "day" ? { DayOfMonth: parts(startsYmd).d } : { NthWeekday: nthWeekdayOf(startsYmd) };
+  if (f.freq === "Monthly") monthly = f.monthlyKind === "day" ? { DayOfMonth: monthDayOf(f, startsYmd) } : { NthWeekday: nthWeekdayOf(startsYmd) };
   return {
     freq: f.freq,
     interval: f.interval,

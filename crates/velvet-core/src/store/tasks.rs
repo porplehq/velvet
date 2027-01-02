@@ -12,7 +12,7 @@ use crate::keys::{
 use crate::model::*;
 use crate::order::key_between;
 use crate::record::write_task_fields;
-use crate::repeat::check_schedule;
+use crate::repeat::{check_schedule, with_last_day};
 use crate::successor::{complete_iterative, move_dates, successor_id};
 use crate::tags::add_tags;
 use crate::views::{
@@ -591,6 +591,12 @@ impl<S: Storage> Store<S> {
             move_dates(&mut map, days, self.tz);
             map.entry(ITER_TYPE.to_string())
                 .or_insert_with(|| FIXED_PLUS.to_string());
+            // What follows is on the last day of a shorter month too.
+            if let Some(iter) = map.get_mut(ITER)
+                && let Some(new) = with_last_day(iter)
+            {
+                *iter = new;
+            }
             let done = complete_iterative(&map, id.0, now, self.tz)?;
             // TaskChampion's changes, plus what Taskwarrior's `done` does: it
             // stops the clock.
@@ -2134,6 +2140,75 @@ mod tests {
         .unwrap();
         assert!(view.open.iter().any(|n| n.task.id == succ));
         assert_eq!(view.completed[0].next, Some(fut(6)));
+    }
+
+    #[tokio::test]
+    async fn the_31st_is_the_last_day_of_a_shorter_month() {
+        let mut s = mem_store(TZ).await;
+        let monthly = RepeatRule {
+            freq: Freq::Monthly,
+            monthly: Some(crate::model::MonthlyBy::DayOfMonth(31)),
+            ..daily(RepeatEnd::Never)
+        };
+        let mut id = s
+            .add_task(NewTask {
+                when: Some(fut(31)),
+                repeat: Some(monthly),
+                ..repeating("rent")
+            })
+            .await
+            .unwrap();
+        for (month, day) in [(2, 28), (3, 31), (4, 30), (5, 31)] {
+            id = s.complete(id).await.unwrap().unwrap();
+            let want = chrono::NaiveDate::from_ymd_opt(2099, month, day).unwrap();
+            assert_eq!(s.index().task(id).unwrap().when, Some(When::AllDay(want)));
+        }
+    }
+
+    #[tokio::test]
+    async fn an_old_rule_for_the_31st_changes_when_completed() {
+        let old = "FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=31";
+        for (iter, day, next_iter) in [
+            (
+                old,
+                (2, 28),
+                "FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=28,29,30,31;BYSETPOS=-1",
+            ),
+            // Not as Velvet wrote it: it stays.
+            (
+                "FREQ=MONTHLY;BYMONTHDAY=31",
+                (3, 31),
+                "FREQ=MONTHLY;BYMONTHDAY=31",
+            ),
+        ] {
+            let mut s = mem_store(TZ).await;
+            let id = put_raw(
+                &mut s,
+                &[
+                    ("status", "iterative"),
+                    ("description", "rent"),
+                    ("iter", iter),
+                    ("iter_type", "fixed+"),
+                    ("scheduled", &secs(2099, 1, 31, 12)),
+                ],
+            )
+            .await;
+            // Any other edit leaves the rule alone.
+            let title = TaskPatch {
+                title: Some("the rent".into()),
+                ..Default::default()
+            };
+            s.update_task(id, title).await.unwrap();
+            assert_eq!(map_of(&mut s, id).await["iter"], iter);
+
+            let next = s.complete(id).await.unwrap().unwrap();
+            let map = map_of(&mut s, next).await;
+            let (month, day) = day;
+            let at = DateTime::from_timestamp(map["scheduled"].parse().unwrap(), 0).unwrap();
+            let want = chrono::NaiveDate::from_ymd_opt(2099, month, day).unwrap();
+            assert_eq!(at.with_timezone(&TZ).date_naive(), want, "{iter}");
+            assert_eq!(map["iter"], next_iter);
+        }
     }
 
     #[tokio::test]
