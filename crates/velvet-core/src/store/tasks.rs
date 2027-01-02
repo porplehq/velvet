@@ -713,6 +713,8 @@ impl<S: Storage> Store<S> {
                 .or_else(|| Some(FIXED_PLUS.to_string()));
             rec.iter_count = succ.iter_count.saturating_sub(1).max(1);
             rec.repeat = succ.repeat.clone();
+            // The next one may have been moved to another day.
+            fit_rule(&mut rec, None, self.tz);
         }
         self.put(&mut ops, &prev, &rec).await?;
         if let Some(succ) = successor {
@@ -2297,6 +2299,31 @@ mod tests {
             s.uncomplete(id).await.unwrap();
             assert_eq!(map_of(&mut s, id).await["iter"], want);
         }
+    }
+
+    #[tokio::test]
+    async fn a_yearly_29_february_can_be_missed() {
+        let noon = |y, m, d| chrono::Utc.with_ymd_and_hms(y, m, d, 20, 0, 0).unwrap();
+        let mut s = store_at(noon(2030, 3, 5)).await;
+        let id = yearly_from(&mut s, "2028-02-29").await;
+        let shown = |s: &Store<InMemoryStorage>, id| {
+            let item = views::task(s.index(), id, s.today(), s.now()).unwrap();
+            item.when
+        };
+        let on = |day: &str| Some(When::AllDay(day.parse().unwrap()));
+        assert_eq!(shown(&s, id), on("2030-02-28"));
+        goes_on(&mut s, id, &["2031-02-28", "2032-02-29"]).await;
+    }
+
+    #[tokio::test]
+    async fn uncomplete_fits_the_rule_to_its_own_day() {
+        let mut s = mem_store(TZ).await;
+        let id = yearly_from(&mut s, "2095-06-05").await;
+        let next = s.complete(id).await.unwrap().unwrap();
+        s.update_task(next, to_day("2096-02-29")).await.unwrap();
+        assert_eq!(map_of(&mut s, next).await["iter"], LEAP);
+        s.uncomplete(id).await.unwrap();
+        assert_eq!(map_of(&mut s, id).await["iter"], YEARLY);
     }
 
     #[tokio::test]

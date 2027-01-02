@@ -3,6 +3,7 @@
 //! Idempotent: every task and imported list has a uuid derived from its Google
 //! id, so re-importing updates in place. The whole import is one commit.
 
+use crate::current::fit_rule;
 use crate::error::{Result, VelvetError};
 use crate::import::{ListNames, clip_name, live_list, spread_keys};
 use crate::index::Index;
@@ -435,6 +436,7 @@ impl<S: Storage> Store<S> {
             if rec.iter.is_none() && p.deadline.is_some() {
                 rec.deadline = p.deadline;
             }
+            fit_rule(&mut rec, None, tz);
             rec.starred_at = starred_at;
             rec.status = p.status;
             rec.completed_at = completed_at;
@@ -1163,6 +1165,30 @@ mod tests {
         .unwrap();
         s.import_google(TAKEOUT_2026).await.unwrap();
         assert_eq!(s.index().task(tid("dl")).unwrap().deadline, None);
+    }
+
+    #[tokio::test]
+    async fn reimport_fits_a_yearly_rule_to_its_date() {
+        let mut s = mem_store(LA).await;
+        let json = r#"{"items":[{"id":"l","items":[{"id":"a","title":"t","due":"2096-06-05T00:00:00Z"}]}]}"#;
+        s.import_google(json).await.unwrap();
+        let rule = RepeatRule {
+            freq: Freq::Yearly,
+            interval: 1,
+            weekdays: vec![],
+            monthly: None,
+            end: RepeatEnd::Never,
+        };
+        let patch = TaskPatch {
+            when: Some(Some(When::AllDay(day(2096, 2, 29)))),
+            repeat: Some(Some(rule)),
+            ..Default::default()
+        };
+        s.update_task(tid("a"), patch).await.unwrap();
+        let iter = |s: &crate::store::Store<_>| s.index().task(tid("a")).unwrap().iter.clone();
+        assert!(iter(&s).unwrap().contains("BYMONTH=2"));
+        s.import_google(json).await.unwrap();
+        assert_eq!(iter(&s).as_deref(), Some("FREQ=YEARLY;INTERVAL=1"));
     }
 
     #[tokio::test]
