@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velvet/src/core/engine.dart';
+import 'package:velvet/src/platform/platform_info.dart';
 import 'package:velvet/src/rust/api/types.dart';
 import 'package:velvet/src/state/settings.dart';
 import 'package:velvet/src/state/sync_controller.dart';
@@ -502,6 +503,13 @@ void main() {
     await tester.tap(find.byIcon(Icons.error_outline));
     await tester.pumpAndSettle();
     expect(io.opened, [releaseUrl, releaseUrl]);
+  });
+
+  test("Google Play's version updates through Play", () {
+    expect(releaseUrl.host, 'github.com');
+    playBuild = true;
+    addTearDown(() => playBuild = false);
+    expect(releaseUrl.host, 'play.google.com');
   });
 
   testWidgets('rejected_shows_an_error_state', (tester) async {

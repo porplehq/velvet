@@ -1,10 +1,12 @@
 // The account's subscription: where it stands, and a button to the server's
-// web page, where it is ordered and managed. The words come from the core.
+// web page, where it is ordered and managed (not in Google Play's version).
+// The words come from the core.
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../platform/platform_info.dart';
 import '../../rust/api/types.dart';
 import '../../state/sync_controller.dart';
 import '../common/inline_error.dart';
@@ -73,7 +75,10 @@ class _SubscriptionPanelState extends State<SubscriptionPanel> {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (widget.showText) Text(s.text),
-        if ((s.button, s.page) case (final button?, final page?)) ...[
+        if ((s.button, s.page) case (
+          final button?,
+          final page?,
+        ) when !playBuild) ...[
           if (widget.showText) const SizedBox(height: 8),
           OutlinedButton(
             onPressed: () => unawaited(_open(page)),
