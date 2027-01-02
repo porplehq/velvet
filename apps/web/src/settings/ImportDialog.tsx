@@ -209,6 +209,7 @@ export function ImportDialog({ open, onClose, onExited }: { open: boolean; onClo
                     checked={step.withCompleted}
                     disabled={work === "importing"}
                     onChange={(e) => {
+                      if (work !== null) return; // not disabled, which would lose the keyboard focus
                       const on = e.target.checked;
                       setStep({ ...step, withCompleted: on });
                       void run("reading", () => previewMicrosoft(step.data, on, step.completed), step);
