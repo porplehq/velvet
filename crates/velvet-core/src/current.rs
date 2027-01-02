@@ -5,6 +5,7 @@
 
 use crate::iter::{IterType, each_later_day, shift_days};
 use crate::model::{TaskRecord, TaskStatus, When};
+use crate::repeat::fit_leap_day;
 use crate::views::local_instant;
 use chrono::{Duration, NaiveDate, NaiveTime};
 use chrono_tz::Tz;
@@ -48,6 +49,20 @@ fn anchor_day(t: &TaskRecord, tz: Tz) -> Option<NaiveDate> {
         (Some(d), _) | (None, Some(When::AllDay(d))) => Some(*d),
         (None, Some(When::At(at))) => Some(at.with_timezone(&tz).date_naive()),
         (None, None) => None,
+    }
+}
+
+/// Gives a yearly rule what it needs on the day of its task (see
+/// [`fit_leap_day`]). `old` is the rule it replaces. Not for `chained` repeats:
+/// they count from the day they are done.
+pub(crate) fn fit_rule(rec: &mut TaskRecord, old: Option<&str>, tz: Tz) {
+    let kind = rec.iter_type.as_deref().and_then(IterType::parse);
+    if kind != Some(IterType::Chained)
+        && let Some(day) = anchor_day(rec, tz)
+        && let Some(iter) = rec.iter.as_deref()
+        && let Some(new) = fit_leap_day(iter, old, day)
+    {
+        rec.iter = Some(new);
     }
 }
 

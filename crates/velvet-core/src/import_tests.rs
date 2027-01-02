@@ -361,6 +361,20 @@ async fn an_imported_repeat_goes_on() {
     assert_eq!(chrono::Datelike::weekday(&next), chrono::Weekday::Mon);
 }
 
+#[tokio::test]
+async fn an_imported_29_february_is_on_the_28th_in_other_years() {
+    let pattern = r#""type": "relativeYearly", "interval": 1, "month": 11, "daysOfWeek": ["thursday"], "index": "fourth""#;
+    let leap = r#""type": "absoluteYearly", "interval": 1, "month": 2, "dayOfMonth": 29"#;
+    let data = SMALL
+        .replace(pattern, leap)
+        .replace("2026-11-26", "2096-02-29");
+    let mut s = mem_store(TZ).await;
+    import(&mut s, &data, OPEN).await;
+    let next = s.complete(id("yearly")).await.unwrap().unwrap();
+    let when = s.index().task(next).unwrap().when.clone();
+    assert_eq!(when, Some(When::AllDay(day("2097-02-28"))));
+}
+
 /// Subtasks at any depth end up under the top task, in order.
 #[test]
 fn subtasks_flatten_in_order() {

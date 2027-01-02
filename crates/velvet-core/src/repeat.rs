@@ -3,7 +3,7 @@
 
 use crate::error::{Result, VelvetError};
 use crate::model::*;
-use chrono::{NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc, Weekday};
+use chrono::{Datelike, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc, Weekday};
 use chrono_tz::Tz;
 use std::collections::HashSet;
 
@@ -125,7 +125,8 @@ impl RepeatRule {
     /// `to_iter` writes, plus the older `UNTIL=YYYYMMDD` form. Shorthand such
     /// as `every monday`, or anything else `from_rrule` rejects, is `None`.
     pub fn from_iter(s: &str, tz: Tz) -> Option<RepeatRule> {
-        RepeatRule::from_rrule(s, tz).ok()
+        let plain = without_leap_day(s);
+        RepeatRule::from_rrule(plain.as_deref().unwrap_or(s), tz).ok()
     }
 
     /// Parses RRULE text, stored or foreign. `UNTIL` is exactly `YYYYMMDD`,
@@ -235,6 +236,40 @@ pub(crate) fn with_last_day(iter: &str) -> Option<String> {
         && (end.is_empty() || end.starts_with(";UNTIL=") || end.starts_with(";COUNT="))
         && end.matches(';').count() <= 1;
     by_velvet.then(|| format!("{start};BYMONTHDAY={};BYSETPOS=-1{end}", days_up_to(day)))
+}
+
+/// What a yearly rule from 29 February has after its interval: the last day of
+/// every February. Without it, the rule is for leap years only.
+const LEAP_DAY: &str = ";BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1";
+
+/// The interval and the end (`;UNTIL=`, `;COUNT=` or nothing) of a yearly rule
+/// as Velvet writes it, and whether it has [`LEAP_DAY`].
+fn yearly_parts(iter: &str) -> Option<(&str, &str, bool)> {
+    let rest = iter.strip_prefix("FREQ=YEARLY;INTERVAL=")?;
+    let (interval, rest) = rest.split_at(rest.find(';').unwrap_or(rest.len()));
+    let end = rest.strip_prefix(LEAP_DAY);
+    let (leap_day, end) = (end.is_some(), end.unwrap_or(rest));
+    let by_velvet = interval.parse::<u32>().is_ok()
+        && (end.is_empty() || end.starts_with(";UNTIL=") || end.starts_with(";COUNT="))
+        && end.matches(';').count() <= 1;
+    by_velvet.then_some((interval, end, leap_day))
+}
+
+fn without_leap_day(iter: &str) -> Option<String> {
+    let (interval, end, leap_day) = yearly_parts(iter)?;
+    leap_day.then(|| format!("FREQ=YEARLY;INTERVAL={interval}{end}"))
+}
+
+/// The yearly rule `iter` for a task on `day`, if it must change. From 29
+/// February it has [`LEAP_DAY`], and keeps it (or takes it from `old`, the rule
+/// it replaces) on 28 February of the other years. On any other day it has not.
+pub(crate) fn fit_leap_day(iter: &str, old: Option<&str>, day: NaiveDate) -> Option<String> {
+    let (interval, end, leap_day) = yearly_parts(iter)?;
+    let had = leap_day || old.and_then(yearly_parts).is_some_and(|(.., l)| l);
+    let last_of_february = day.month() == 2 && day.succ_opt().is_some_and(|d| d.month() == 3);
+    let want = last_of_february && (day.day() == 29 || had);
+    let part = if want { LEAP_DAY } else { "" };
+    (want != leap_day).then(|| format!("FREQ=YEARLY;INTERVAL={interval}{part}{end}"))
 }
 
 /// See `RepeatRule::from_rrule`. Anything but the three exact shapes is rejected.
@@ -402,6 +437,42 @@ mod tests {
             "every 31st",
         ] {
             assert_eq!(new(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn a_yearly_rule_fits_its_day() {
+        for end in ["", ";COUNT=3", ";UNTIL=20400301T075959Z"] {
+            let plain = format!("FREQ=YEARLY;INTERVAL=2{end}");
+            let leap =
+                format!("FREQ=YEARLY;INTERVAL=2;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1{end}");
+            let fit = |iter: &str, old, y, m, day| fit_leap_day(iter, old, d(y, m, day));
+            assert_eq!(fit(&plain, None, 2028, 2, 29), Some(leap.clone()));
+            assert_eq!(fit(&leap, None, 2028, 2, 29), None);
+            // 28 February: only when the rule was for the 29th.
+            assert_eq!(fit(&leap, None, 2029, 2, 28), None);
+            assert_eq!(fit(&plain, None, 2029, 2, 28), None);
+            assert_eq!(fit(&plain, Some(&leap), 2029, 2, 28), Some(leap.clone()));
+            // In a leap year it is a day of its own.
+            assert_eq!(fit(&leap, None, 2028, 2, 28), Some(plain.clone()));
+            assert_eq!(fit(&leap, None, 2029, 6, 5), Some(plain.clone()));
+            assert_eq!(fit(&plain, Some(&leap), 2029, 6, 5), None);
+            // The apps see the same rule.
+            assert!(RepeatRule::from_iter(&leap, LA).is_some());
+            assert_eq!(
+                RepeatRule::from_iter(&leap, LA),
+                RepeatRule::from_iter(&plain, LA)
+            );
+        }
+        for other in [
+            "FREQ=YEARLY",
+            "FREQ=YEARLY;INTERVAL=1;BYMONTH=2",
+            "FREQ=YEARLY;INTERVAL=1;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1;BYDAY=MO",
+            "FREQ=YEARLY;INTERVAL=1;BYMONTH=2;BYMONTHDAY=-1",
+            "FREQ=MONTHLY;INTERVAL=1",
+            "yearly",
+        ] {
+            assert_eq!(fit_leap_day(other, None, d(2028, 2, 29)), None, "{other}");
         }
     }
 

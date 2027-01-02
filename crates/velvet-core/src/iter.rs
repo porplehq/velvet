@@ -1306,6 +1306,25 @@ mod next_anchor_test {
     }
 
     #[test]
+    fn the_29th_or_28th_of_february() {
+        let on = |rest: &str, from, count| {
+            let iter =
+                format!("FREQ=YEARLY;INTERVAL=1;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1{rest}");
+            next(&iter, IterType::FixedPlus, from, from, count, New_York)
+        };
+        let (leap, after) = (ny(2028, 2, 29, 9, 0), ny(2029, 2, 28, 9, 0));
+        assert_eq!(on("", leap, 1), Some(after));
+        assert_eq!(
+            on("", ny(2031, 2, 28, 9, 0), 1),
+            Some(ny(2032, 2, 29, 9, 0))
+        );
+        assert_eq!(on(";COUNT=3", leap, 2), Some(after));
+        assert_eq!(on(";COUNT=3", leap, 3), None);
+        assert_eq!(on(";UNTIL=20290301T045959Z", leap, 1), Some(after));
+        assert_eq!(on(";UNTIL=20290228T045959Z", leap, 1), None);
+    }
+
+    #[test]
     fn count_ends() {
         let t = |c| {
             next(
