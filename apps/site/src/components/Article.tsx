@@ -18,8 +18,8 @@ const text = {
   "& a": { color: "primary.main" },
 } as const;
 
-/** A page of text: the policies and Support. */
-export function Article({ title, dated, children }: { title: string; dated?: boolean; children: ReactNode }) {
+/** A page of text: the policies and Support. `live`: what it describes works already, before the service is on sale. */
+export function Article({ title, dated, live, children }: { title: string; dated?: boolean; live?: boolean; children: ReactNode }) {
   return (
     <>
       <Nav />
@@ -28,7 +28,7 @@ export function Article({ title, dated, children }: { title: string; dated?: boo
           {title}
         </Typography>
         {dated && <Typography sx={{ mt: 1.5, color: "text.secondary" }}>Last updated: {UPDATED}</Typography>}
-        {!onSale && (
+        {!onSale && !live && (
           <Box role="note" sx={{ mt: 3, p: 2.5, borderRadius: 2, bgcolor: "custom.navSelected", color: "custom.navSelectedText", lineHeight: 1.6 }}>
             Velvet Tasks Sync isn&apos;t on sale yet. This page describes how it will work when it opens, and may change before then.
           </Box>

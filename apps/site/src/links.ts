@@ -21,6 +21,8 @@ export const links = {
   terms: "/terms",
   refunds: "/refunds",
   support: "/support",
+  /** Google Play's listing links here too. */
+  deleteAccount: "/delete-account",
 };
 
 export const installSnippet = `curl -fsSL -O https://raw.githubusercontent.com/porplehq/velvet/main/deploy/docker-compose.yml \\

@@ -40,7 +40,10 @@ export default function Support() {
       </p>
 
       <h3>How do I delete my account?</h3>
-      <p>Open Settings, then Account and devices, then Delete account. If you have a subscription, that cancels it too.</p>
+      <p>
+        Open Settings, then Account and devices, then Delete account. If you have a subscription, that cancels it too. <a href={links.deleteAccount}>More about deleting your account</a>,
+        also if you can&apos;t sign in.
+      </p>
 
       <h3>I run my own server</h3>
       <p>
