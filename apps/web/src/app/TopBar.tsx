@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { Badge, Box, IconButton, Menu, MenuItem, Typography, useTheme } from "@mui/material";
 import type { ListSummary } from "../core/generated/ListSummary";
 import { SearchBar } from "../search/SearchBar";
@@ -25,9 +25,9 @@ function Logo() {
   );
 }
 
-type Props = { route: Route; lists: ListSummary[]; onMenu: () => void; onShortcuts: () => void; onSettings: () => void; /** The app and its server are on different versions: a dot on Settings, which says more. */ versionsDiffer: boolean };
+type Props = { route: Route; lists: ListSummary[]; onMenu: () => void; onShortcuts: () => void; onSettings: () => void; settingsButton: Ref<HTMLButtonElement>; /** The app and its server are on different versions: a dot on Settings, which says more. */ versionsDiffer: boolean };
 
-export function TopBar({ route, lists, onMenu, onShortcuts, onSettings, versionsDiffer }: Props) {
+export function TopBar({ route, lists, onMenu, onShortcuts, onSettings, settingsButton, versionsDiffer }: Props) {
   const [help, setHelp] = useState<HTMLElement | null>(null);
   return (
     <Box component="header" sx={{ minHeight: 64, display: "flex", flexWrap: route.page === "search" ? "wrap" : undefined, alignItems: "center", px: 1, gap: 0.5, flexShrink: 0 }}>
@@ -65,7 +65,7 @@ export function TopBar({ route, lists, onMenu, onShortcuts, onSettings, versions
         </MenuItem>
       </Menu>
       <SyncStatus onSettings={onSettings} />
-      <IconButton aria-label={versionsDiffer ? "Settings (app and server versions differ)" : "Settings"} onClick={onSettings}>
+      <IconButton ref={settingsButton} aria-label={versionsDiffer ? "Settings (app and server versions differ)" : "Settings"} onClick={onSettings}>
         <Badge variant="dot" color="warning" overlap="circular" invisible={!versionsDiffer} data-testid="settings-dot">
           <Icon name="settings" />
         </Badge>
