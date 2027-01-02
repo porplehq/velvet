@@ -96,6 +96,10 @@ impl RepeatRule {
             s.push_str(&format!(";BYDAY={}", days.join(",")));
         }
         match &self.monthly {
+            // `BYMONTHDAY=31` alone leaves out the months without a 31st.
+            Some(MonthlyBy::DayOfMonth(d)) if *d > 28 => {
+                s.push_str(&format!(";BYMONTHDAY={};BYSETPOS=-1", days_up_to(*d)))
+            }
             Some(MonthlyBy::DayOfMonth(d)) => s.push_str(&format!(";BYMONTHDAY={d}")),
             Some(MonthlyBy::NthWeekday { n, weekday }) => {
                 s.push_str(&format!(";BYDAY={n}{}", wd_code(*weekday)))
@@ -136,6 +140,7 @@ impl RepeatRule {
         let mut weekdays = vec![];
         let mut byday = None;
         let mut bymonthday = None;
+        let mut bysetpos = None;
         let mut monthly = None;
         let mut end = RepeatEnd::Never;
         for part in s.split(';') {
@@ -158,6 +163,7 @@ impl RepeatRule {
                 "INTERVAL" => interval = v.parse().map_err(|_| bad("bad INTERVAL"))?,
                 "BYDAY" => byday = Some(v),
                 "BYMONTHDAY" => bymonthday = Some(v),
+                "BYSETPOS" => bysetpos = Some(v),
                 "UNTIL" => end = RepeatEnd::On(parse_until(v, tz)?),
                 "COUNT" => end = RepeatEnd::After(v.parse().map_err(|_| bad("bad COUNT"))?),
                 "WKST" => {}
@@ -182,10 +188,21 @@ impl RepeatRule {
                 weekdays = v.split(',').map(parse_wd).collect::<Result<_>>()?;
             }
         }
-        if let Some(v) = bymonthday {
-            monthly = Some(MonthlyBy::DayOfMonth(
-                v.parse().map_err(|_| bad("bad BYMONTHDAY"))?,
-            ));
+        match (bymonthday, bysetpos) {
+            (None, None) => {}
+            // Older Velvet versions wrote the 29th to the 31st like this too.
+            (Some(v), None) => {
+                monthly = Some(MonthlyBy::DayOfMonth(
+                    v.parse().map_err(|_| bad("bad BYMONTHDAY"))?,
+                ));
+            }
+            (v, _) => {
+                let day = (29..=31).find(|d| v == Some(&days_up_to(*d)));
+                let day = day.filter(|_| bysetpos == Some("-1") && byday.is_none());
+                monthly = Some(MonthlyBy::DayOfMonth(
+                    day.ok_or_else(|| bad("unsupported BYSETPOS"))?,
+                ));
+            }
         }
         let rule = RepeatRule {
             freq,
@@ -197,6 +214,13 @@ impl RepeatRule {
         rule.validate()?;
         Ok(rule)
     }
+}
+
+/// `28,29,30,31` for 31. The last of these that a month has is the 31st, or the
+/// month's last day.
+fn days_up_to(day: u8) -> String {
+    let days: Vec<_> = (28..=day).map(|d| d.to_string()).collect();
+    days.join(",")
 }
 
 /// See `RepeatRule::from_rrule`. Anything but the three exact shapes is rejected.
@@ -261,6 +285,15 @@ mod tests {
             },
             weekly_mo_we(),
             RepeatRule {
+                monthly: Some(MonthlyBy::DayOfMonth(28)),
+                ..rule(Freq::Monthly)
+            },
+            RepeatRule {
+                monthly: Some(MonthlyBy::DayOfMonth(29)),
+                end: RepeatEnd::After(5),
+                ..rule(Freq::Monthly)
+            },
+            RepeatRule {
                 monthly: Some(MonthlyBy::DayOfMonth(31)),
                 ..rule(Freq::Monthly)
             },
@@ -303,6 +336,23 @@ mod tests {
             "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE"
         );
         assert_eq!(rule(Freq::Daily).to_iter(LA), "FREQ=DAILY;INTERVAL=1");
+        let on_day = |n| RepeatRule {
+            monthly: Some(MonthlyBy::DayOfMonth(n)),
+            ..rule(Freq::Monthly)
+        };
+        assert_eq!(
+            on_day(28).to_iter(LA),
+            "FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=28"
+        );
+        assert_eq!(
+            on_day(30).to_iter(LA),
+            "FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=28,29,30;BYSETPOS=-1"
+        );
+        // As older versions wrote it.
+        assert_eq!(
+            RepeatRule::from_iter("FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=31", LA),
+            Some(on_day(31))
+        );
     }
 
     #[test]
@@ -355,6 +405,13 @@ mod tests {
             "FREQ=MONTHLY;BYDAY=\u{e9}a",
             "FREQ=MONTHLY;BYDAY=\u{e9}",
             "BYDAY=\u{e9}a;FREQ=MONTHLY",
+            "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31",
+            "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=1",
+            "FREQ=MONTHLY;BYMONTHDAY=28;BYSETPOS=-1",
+            "FREQ=MONTHLY;BYMONTHDAY=29,31;BYSETPOS=-1",
+            "FREQ=MONTHLY;BYDAY=2TU;BYSETPOS=-1",
+            "FREQ=MONTHLY;BYDAY=2TU;BYMONTHDAY=28,29;BYSETPOS=-1",
+            "FREQ=MONTHLY;BYSETPOS=-1",
         ] {
             assert!(
                 matches!(

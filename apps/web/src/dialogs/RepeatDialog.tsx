@@ -21,7 +21,7 @@ import { todayYmd, weekdayOf } from "../lib/dateLabels";
 import { partsToWhen, whenToParts } from "../lib/whenParts";
 import type { Clock } from "../lib/clock";
 import type { Weekday } from "../core/generated/Weekday";
-import { WEEKDAY_CODES, WEEKDAY_NAMES, defaultForm, formToRule, nthLabel, ruleToForm, type RepeatForm } from "../lib/repeat";
+import { WEEKDAY_CODES, WEEKDAY_NAMES, defaultForm, formToRule, monthDayOf, nthLabel, ruleToForm, type RepeatForm } from "../lib/repeat";
 import { DateField } from "./DateField";
 import { TimeField } from "./TimeField";
 import { errorText } from "../lib/errorText";
@@ -134,7 +134,7 @@ function Body({ rule, when, now, tz, onDone, onRemove, onClose }: Props) {
 
         {form.freq === "Monthly" && (
           <TextField select size="small" value={form.monthlyKind} onChange={(e) => set({ monthlyKind: e.target.value as RepeatForm["monthlyKind"] })} slotProps={{ select: { SelectDisplayProps: { "aria-label": "Monthly repeat by" } } }}>
-            <MenuItem value="day">Monthly on day {Number(startsYmd.slice(8))}</MenuItem>
+            <MenuItem value="day">Monthly on day {monthDayOf(form, startsYmd)}</MenuItem>
             <MenuItem value="nth">Monthly on {nthLabel(startsYmd)}</MenuItem>
           </TextField>
         )}

@@ -48,6 +48,7 @@ class RepeatForm {
     required this.interval,
     required this.weekdays,
     required this.monthlyKind,
+    this.monthDay,
     required this.endKind,
     required this.endOn,
     required this.endAfter,
@@ -57,6 +58,9 @@ class RepeatForm {
   final int interval;
   final List<WeekdayDto> weekdays;
   final MonthlyKind monthlyKind;
+
+  /// The day of the month of the rule being edited, if it has one.
+  final int? monthDay;
   final EndKind endKind;
   final String endOn;
   final int endAfter;
@@ -66,6 +70,7 @@ class RepeatForm {
     int? interval,
     List<WeekdayDto>? weekdays,
     MonthlyKind? monthlyKind,
+    int? monthDay,
     EndKind? endKind,
     String? endOn,
     int? endAfter,
@@ -74,6 +79,7 @@ class RepeatForm {
     interval: interval ?? this.interval,
     weekdays: weekdays ?? this.weekdays,
     monthlyKind: monthlyKind ?? this.monthlyKind,
+    monthDay: monthDay ?? this.monthDay,
     endKind: endKind ?? this.endKind,
     endOn: endOn ?? this.endOn,
     endAfter: endAfter ?? this.endAfter,
@@ -108,6 +114,15 @@ String addMonths(String ymd, int months) {
   return (n: n > 4 ? -1 : n, weekday: weekdayCodes[weekdayIndexOf(ymd)]);
 }
 
+/// The day that a monthly repeat from [ymd] is on. A rule for the 31st keeps it
+/// in a shorter month, where it is on the last day.
+int monthDayOf(RepeatForm f, String ymd) {
+  final p = _parts(ymd);
+  final old = f.monthDay ?? 0;
+  final isLast = p.d == DateTime.utc(p.y, p.m + 1, 0).day;
+  return isLast && old > p.d ? old : p.d;
+}
+
 String _ordinal(int n) =>
     n == -1 ? 'last' : const ['', '1st', '2nd', '3rd', '4th'][n];
 
@@ -140,6 +155,10 @@ RepeatForm ruleToForm(RepeatRuleDto rule, String startsYmd) {
     monthlyKind: rule.monthly is MonthlyByDto_NthWeekday
         ? MonthlyKind.nth
         : MonthlyKind.day,
+    monthDay: switch (rule.monthly) {
+      MonthlyByDto_DayOfMonth(:final field0) => field0,
+      _ => null,
+    },
     endKind: switch (end) {
       RepeatEndDto_Never() => EndKind.never,
       RepeatEndDto_On() => EndKind.on,
@@ -154,7 +173,7 @@ RepeatRuleDto formToRule(RepeatForm f, String startsYmd) {
   MonthlyByDto? monthly;
   if (f.freq == FreqDto.monthly) {
     if (f.monthlyKind == MonthlyKind.day) {
-      monthly = MonthlyByDto.dayOfMonth(_parts(startsYmd).d);
+      monthly = MonthlyByDto.dayOfMonth(monthDayOf(f, startsYmd));
     } else {
       final r = nthWeekdayOf(startsYmd);
       monthly = MonthlyByDto.nthWeekday(n: r.n, weekday: r.weekday);

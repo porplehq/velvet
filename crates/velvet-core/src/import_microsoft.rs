@@ -655,6 +655,11 @@ mod tests {
                 Some("FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=6"),
             ),
             (r#"{"type":"absoluteMonthly","interval":1}"#, None),
+            // To Do has it on the last day of a shorter month too.
+            (
+                r#"{"type":"absoluteMonthly","interval":1,"dayOfMonth":31}"#,
+                Some("FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=28,29,30,31;BYSETPOS=-1"),
+            ),
             (
                 r#"{"type":"relativeMonthly","interval":1,"daysOfWeek":["monday"],"index":"first"}"#,
                 Some("FREQ=MONTHLY;INTERVAL=1;BYDAY=1MO"),

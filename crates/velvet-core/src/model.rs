@@ -52,6 +52,7 @@ pub enum Freq {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum MonthlyBy {
+    /// 1..=31; a shorter month has it on its last day.
     DayOfMonth(u8),
     /// `n` in 1..=4 or -1 (last).
     NthWeekday {

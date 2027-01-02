@@ -202,7 +202,20 @@ mod tests {
                 "2026-12-15",
                 "2026-12-14",
             ),
-            // The 31st: months without one are left out.
+            // The 31st, or the month's last day.
+            (
+                "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1",
+                "2027-01-31",
+                "2027-03-30",
+                "2027-02-28",
+            ),
+            (
+                "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1",
+                "2027-02-28",
+                "2027-03-31",
+                "2027-03-31",
+            ),
+            // As older versions wrote it: months without one are left out.
             (
                 "FREQ=MONTHLY;BYMONTHDAY=31",
                 "2026-08-31",

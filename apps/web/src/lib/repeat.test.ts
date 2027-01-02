@@ -16,6 +16,15 @@ describe("rule/form mapping", () => {
     const rule: RepeatRule = { freq: "Weekly", interval: 2, weekdays: ["Mon", "Wed"], monthly: null, end: { On: "2027-01-31" } };
     expect(formToRule(ruleToForm(rule, START), START)).toEqual(rule);
   });
+  it("keeps the 31st when edited in a shorter month", () => {
+    const rule = presetRule("monthly", "2027-01-31");
+    const form = ruleToForm(rule, "2027-02-28");
+    expect(formToRule(form, "2027-02-28")).toEqual(rule);
+    expect(formToRule(form, "2027-02-27").monthly).toEqual({ DayOfMonth: 27 });
+    expect(formToRule(form, "2028-02-28").monthly).toEqual({ DayOfMonth: 28 }); // a leap year
+    expect(formToRule({ ...defaultForm("2027-02-28"), freq: "Monthly" }, "2027-02-28").monthly).toEqual({ DayOfMonth: 28 });
+    expect(formToRule(ruleToForm(presetRule("monthly", "2027-01-15"), "2027-01-31"), "2027-01-31").monthly).toEqual({ DayOfMonth: 31 });
+  });
   it("drops options that do not apply to the frequency", () => {
     const f = { ...defaultForm(START), freq: "Daily" as const, weekdays: ["Mon" as const], monthlyKind: "nth" as const };
     expect(formToRule(f, START)).toEqual({ freq: "Daily", interval: 1, weekdays: [], monthly: null, end: "Never" });

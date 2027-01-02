@@ -2137,6 +2137,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_31st_is_the_last_day_of_a_shorter_month() {
+        let mut s = mem_store(TZ).await;
+        let monthly = RepeatRule {
+            freq: Freq::Monthly,
+            monthly: Some(crate::model::MonthlyBy::DayOfMonth(31)),
+            ..daily(RepeatEnd::Never)
+        };
+        let mut id = s
+            .add_task(NewTask {
+                when: Some(fut(31)),
+                repeat: Some(monthly),
+                ..repeating("rent")
+            })
+            .await
+            .unwrap();
+        for (month, day) in [(2, 28), (3, 31), (4, 30), (5, 31)] {
+            id = s.complete(id).await.unwrap().unwrap();
+            let want = chrono::NaiveDate::from_ymd_opt(2099, month, day).unwrap();
+            assert_eq!(s.index().task(id).unwrap().when, Some(When::AllDay(want)));
+        }
+    }
+
+    #[tokio::test]
     async fn a_weekday_stays_the_same_when_completed_in_another_zone() {
         // Midnight on Monday 2099-01-05 in Tokyo is still Sunday in Los Angeles.
         let mut s = mem_store(chrono_tz::Asia::Tokyo).await;
