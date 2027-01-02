@@ -45,6 +45,18 @@ flutter build apk --release --split-per-abi --dart-define=VELVET_COMMIT=$(git re
 APKs land in `build/app/outputs/flutter-apk/` (`app-arm64-v8a-release.apk` for
 most phones, `app-x86_64-release.apk` for the emulator).
 
+### Google Play's version
+
+```
+flutter build appbundle --release --build-number=5025 --dart-define=VELVET_PLAY=true --dart-define=VELVET_COMMIT=$(git rev-parse HEAD)
+```
+
+`VELVET_PLAY` leaves out the button to the subscription's web page and updates
+through Play. The build number is 5000 plus the number after `+` in
+`pubspec.yaml`: the split APKs add 1000 to 4000 to it, and Android installs no
+lower number over a higher one. The bundle lands in
+`build/app/outputs/bundle/release/app-release.aab`.
+
 ### Signing
 
 Create a keystore once (keep the passwords in a password manager):

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../platform/platform_info.dart';
 import '../../state/settings.dart';
 import '../../state/sync_controller.dart';
 import '../../util/date_labels.dart';
@@ -60,8 +61,10 @@ bool needsAction(SyncStatus status) => switch (status) {
 };
 
 /// Where a new version is.
-final releaseUrl = Uri.parse(
-  'https://github.com/porplehq/velvet/releases/latest',
+Uri get releaseUrl => Uri.parse(
+  playBuild
+      ? 'https://play.google.com/store/apps/details?id=app.velvettasks'
+      : 'https://github.com/porplehq/velvet/releases/latest',
 );
 
 /// What a tap on a status that [needsAction] opens: Settings, or the new

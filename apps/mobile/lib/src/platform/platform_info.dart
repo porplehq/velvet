@@ -8,6 +8,11 @@ const velvetCommit = String.fromEnvironment('VELVET_COMMIT', defaultValue: 'dev'
 String shortCommit([String commit = velvetCommit]) =>
     commit.length > 7 ? commit.substring(0, 7) : commit;
 
+/// Whether this is Google Play's version (`--dart-define=VELVET_PLAY=true`).
+/// Play allows no link to our own checkout, and updates only through Play.
+/// Tests set it.
+bool playBuild = const bool.fromEnvironment('VELVET_PLAY');
+
 /// What the Android side knows about the app and other installed apps, over
 /// the `app.velvettasks/platform` channel. Tests replace it.
 class PlatformInfo {

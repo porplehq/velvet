@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velvet/src/core/engine.dart';
+import 'package:velvet/src/platform/platform_info.dart';
 import 'package:velvet/src/rust/api/types.dart';
 import 'package:velvet/src/state/settings.dart';
 import 'package:velvet/src/state/sync_controller.dart';
@@ -477,6 +478,38 @@ void main() {
     await _openSettings(tester);
     await _tapText(tester, 'Renew');
     expect(io.opened, hasLength(1));
+  });
+
+  testWidgets("Google Play's version shows the subscription without a button", (
+    tester,
+  ) async {
+    playBuild = true;
+    addTearDown(() => playBuild = false);
+    await _signedIn(tester, _engine(me: _me(subscription: _subscription)));
+    await _openAccount(tester);
+    expect(find.text('Subscription'), findsOneWidget);
+    expect(find.text(_subscription.text), findsOneWidget);
+    expect(find.text('Manage subscription'), findsNothing);
+  });
+
+  testWidgets("Google Play's version offers no page for a paused sync", (
+    tester,
+  ) async {
+    playBuild = true;
+    addTearDown(() => playBuild = false);
+    final engine = _engine(
+      me: _me(
+        subscription: const SubscriptionDto(
+          text: 'Paused.',
+          button: 'Renew',
+          page: 'https://velvet.example/#/billing',
+        ),
+      ),
+    );
+    await _signedIn(tester, engine, status: SyncStatus.subscriptionLapsed);
+    await _openSettings(tester);
+    expect(engine.callsTo('me'), isNotEmpty);
+    expect(find.text('Renew'), findsNothing);
   });
 
   testWidgets('wrong password in the prompt says so', (tester) async {
