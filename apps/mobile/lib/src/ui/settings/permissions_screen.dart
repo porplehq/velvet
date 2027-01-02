@@ -97,12 +97,6 @@ class _PermissionsScreenState extends State<PermissionsScreen>
             s?.exactAlarms,
             p?.grantExact,
           ),
-          row(
-            'Battery',
-            'Lets reminders and sync run on schedule.',
-            s?.batteryExempt,
-            p?.grantBattery,
-          ),
         ],
       ),
     );

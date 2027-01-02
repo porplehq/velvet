@@ -22,7 +22,6 @@ void main() {
     expect(s.lastClientId, isNull);
     expect(s.shownReminders, isEmpty);
     expect(s.askedExactAlarm, isFalse);
-    expect(s.askedBatteryOpt, isFalse);
     expect(s.askedNotifications, isFalse);
     expect(s.serverUrl, isNull);
     expect(s.lastMoveCheck, isNull);
@@ -52,7 +51,6 @@ void main() {
     s.wallpaperColors = true;
     s.lastClientId = 'abc';
     s.askedExactAlarm = true;
-    s.askedBatteryOpt = true;
     s.askedNotifications = true;
     s.reminderMinutes = 8 * 60 + 30;
     await Future<void>.delayed(Duration.zero);
@@ -61,12 +59,7 @@ void main() {
     expect(again.theme, ThemeChoice.dark);
     expect(again.wallpaperColors, isTrue);
     expect(again.lastClientId, 'abc');
-    expect(
-      again.askedExactAlarm &&
-          again.askedBatteryOpt &&
-          again.askedNotifications,
-      isTrue,
-    );
+    expect(again.askedExactAlarm && again.askedNotifications, isTrue);
     expect(again.reminderMinutes, 510);
   });
 

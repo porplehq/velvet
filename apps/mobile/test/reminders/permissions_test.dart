@@ -56,11 +56,9 @@ void main() {
     final (p, _) = await pump(tester, withContext: false);
     await p.ensureNotifications();
     await p.ensureExact();
-    await p.ensureBatteryExemption();
     expect(platform.calls, isEmpty);
     expect(settings.askedNotifications, isFalse);
     expect(settings.askedExactAlarm, isFalse);
-    expect(settings.askedBatteryOpt, isFalse);
   });
 
   testWidgets('exact_alarm_explains_then_opens_settings_once', (tester) async {
@@ -82,24 +80,15 @@ void main() {
 
   testWidgets('declining_the_explanation_is_still_once', (tester) async {
     final (p, _) = await pump(tester);
-    final f = p.ensureBatteryExemption();
+    final f = p.ensureExact();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Not now'));
     await f;
     expect(platform.calls, isEmpty);
-    expect(settings.askedBatteryOpt, isTrue);
-    await p.ensureBatteryExemption();
+    expect(settings.askedExactAlarm, isTrue);
+    await p.ensureExact();
     await tester.pumpAndSettle();
-    expect(find.text('Battery'), findsNothing);
-  });
-
-  testWidgets('battery_explains_then_requests', (tester) async {
-    final (p, _) = await pump(tester);
-    final f = p.ensureBatteryExemption();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Allow'));
-    await f;
-    expect(platform.calls, ['requestBattery']);
+    expect(find.text('Alarms & reminders'), findsNothing);
   });
 
   testWidgets('exact_not_asked_when_granted', (tester) async {
@@ -119,7 +108,6 @@ void main() {
     expect(platform.calls, ['requestNotifications', 'openAppSettings']);
     platform.calls.clear();
     await p.grantExact();
-    await p.grantBattery();
-    expect(platform.calls, ['requestExact', 'requestBattery']);
+    expect(platform.calls, ['requestExact']);
   });
 }

@@ -640,10 +640,6 @@ case "$SCENARIO" in
     adb_ shell appops set "$APP_ID" SCHEDULE_EXACT_ALARM allow
     adb_ shell am start -n "$APP_ID/$ACTIVITY" > /dev/null
     sleep 20
-    # The first scheduled timed reminder asks about battery optimisation.
-    for _ in $(seq 10); do tap_node content-desc "Not now" && break; sleep 2; done
-    in_ui 'content-desc="Battery"' && fail "the battery prompt is still up"
-    sleep 1
     adb_ shell input keyevent HOME
 
     # A timed reminder fires with the app in the background.

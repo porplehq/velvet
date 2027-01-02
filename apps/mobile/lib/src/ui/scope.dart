@@ -229,7 +229,7 @@ class VelvetScope extends InheritedWidget {
   final AppHooks hooks;
   final TaskActions actions;
 
-  /// Notification, exact-alarm and battery permissions; null in tests that
+  /// Notification and exact-alarm permissions; null in tests that
   /// do not need them.
   final Permissions? permissions;
 

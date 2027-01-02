@@ -344,7 +344,6 @@ class ReminderScheduler {
       await p.ensureNotifications();
       if (timed) {
         await p.ensureExact();
-        await p.ensureBatteryExemption();
       }
     } on Object catch (e) {
       debugPrint('permission ask failed: ${e.runtimeType}');
