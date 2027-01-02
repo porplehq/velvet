@@ -60,6 +60,12 @@ void main() {
     await tester.tap(porple);
     await tester.pumpAndSettle();
     expect(io.opened.last, Uri.parse('https://porple.software'));
+
+    final privacy = find.text('Privacy policy');
+    await tester.scrollUntilVisible(privacy, 200);
+    await tester.tap(privacy);
+    await tester.pumpAndSettle();
+    expect(io.opened.last, Uri.parse('https://get.velvettasks.app/privacy'));
     await tester.scrollUntilVisible(licenses, 200);
 
     await tester.tap(licenses);
