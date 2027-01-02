@@ -37,6 +37,9 @@ final sourceUrl = Uri.parse('https://github.com/porplehq/velvet');
 /// Porple LLC, who makes Velvet.
 final porpleUrl = Uri.parse('https://porple.software');
 
+/// Google Play requires a link to it inside the app.
+final privacyUrl = Uri.parse('https://get.velvettasks.app/privacy');
+
 String _plural(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
 
 /// The web's wording for an import report.
@@ -465,6 +468,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         applicationName: 'Velvet',
         applicationLegalese: '© 2026 Porple LLC\nAGPL-3.0-only',
       ),
+    ),
+    SettingsTile(
+      icon: Icons.privacy_tip_outlined,
+      title: 'Privacy policy',
+      onTap: () => _open(scope, privacyUrl),
     ),
   ];
 
