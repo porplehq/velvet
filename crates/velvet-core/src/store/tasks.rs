@@ -3,7 +3,7 @@
 use super::Store;
 use super::lists::assign_orders;
 use super::undo::Step;
-use crate::current;
+use crate::current::{self, fit_rule};
 use crate::error::{Result, VelvetError};
 use crate::keys::{
     ALLDAY, DEP_PREFIX, DEPENDS, ITER, ITER_TYPE, NAG_MAX, NAG_MIN, SCHEDULED, SERIES_END, START,
@@ -308,7 +308,7 @@ impl<S: Storage> Store<S> {
             Some(rule) => (Some(rule.to_iter(self.tz)), Some(FIXED_PLUS.to_string())),
             None => (None, None),
         };
-        let rec = TaskRecord {
+        let mut rec = TaskRecord {
             id,
             title,
             details: t.details,
@@ -333,6 +333,7 @@ impl<S: Storage> Store<S> {
             priority: t.priority,
             tags,
         };
+        fit_rule(&mut rec, None, self.tz);
         let mut ops = self.begin();
         let mut data = TaskData::create(id.0, &mut ops);
         write_task_fields(&mut data, &rec, None, self.tz, &mut ops);
@@ -434,6 +435,9 @@ impl<S: Storage> Store<S> {
                 (false, Some(_)) => rec.starred_at = None,
                 _ => {}
             }
+        }
+        if touches_schedule {
+            fit_rule(&mut rec, prev.iter.as_deref(), self.tz);
         }
         self.put(&mut ops, &prev, &rec).await?;
         if repeat_patched {
@@ -596,6 +600,13 @@ impl<S: Storage> Store<S> {
                 && let Some(new) = with_last_day(iter)
             {
                 *iter = new;
+            }
+            let mut shown = current::moved_by(&prev, days, self.tz);
+            fit_rule(&mut shown, None, self.tz);
+            if shown.iter != prev.iter
+                && let Some(iter) = shown.iter
+            {
+                map.insert(ITER.to_string(), iter);
             }
             let done = complete_iterative(&map, id.0, now, self.tz)?;
             // TaskChampion's changes, plus what Taskwarrior's `done` does: it
@@ -2209,6 +2220,106 @@ mod tests {
             assert_eq!(at.with_timezone(&TZ).date_naive(), want, "{iter}");
             assert_eq!(map["iter"], next_iter);
         }
+    }
+
+    async fn yearly_from(s: &mut Store<InMemoryStorage>, day: &str) -> TaskId {
+        let rule = RepeatRule {
+            freq: Freq::Yearly,
+            weekdays: vec![],
+            ..weekly()
+        };
+        let t = NewTask {
+            when: Some(When::AllDay(day.parse().unwrap())),
+            repeat: Some(rule),
+            ..new("born")
+        };
+        s.add_task(t).await.unwrap()
+    }
+
+    fn to_day(day: &str) -> TaskPatch {
+        TaskPatch {
+            when: Some(Some(When::AllDay(day.parse().unwrap()))),
+            ..Default::default()
+        }
+    }
+
+    /// Completes the task `days.len()` times; each next one is on its day.
+    async fn goes_on(s: &mut Store<InMemoryStorage>, mut id: TaskId, days: &[&str]) {
+        for day in days {
+            id = s.complete(id).await.unwrap().unwrap();
+            let want = When::AllDay(day.parse().unwrap());
+            assert_eq!(stored_when(s, id), Some(want));
+        }
+    }
+
+    const LEAP: &str = "FREQ=YEARLY;INTERVAL=1;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1";
+    const YEARLY: &str = "FREQ=YEARLY;INTERVAL=1";
+
+    #[tokio::test]
+    async fn a_yearly_29_february_is_on_the_28th_in_other_years() {
+        let mut s = mem_store(TZ).await;
+        let id = yearly_from(&mut s, "2096-02-29").await;
+        assert_eq!(map_of(&mut s, id).await["iter"], LEAP);
+        // 2100 is no leap year.
+        let days = [
+            "2097-02-28",
+            "2098-02-28",
+            "2099-02-28",
+            "2100-02-28",
+            "2101-02-28",
+            "2102-02-28",
+            "2103-02-28",
+            "2104-02-29",
+            "2105-02-28",
+        ];
+        goes_on(&mut s, id, &days).await;
+
+        // One from the 28th stays on it.
+        let id = yearly_from(&mut s, "2095-02-28").await;
+        assert_eq!(map_of(&mut s, id).await["iter"], YEARLY);
+        goes_on(&mut s, id, &["2096-02-28", "2097-02-28"]).await;
+    }
+
+    #[tokio::test]
+    async fn an_old_yearly_rule_changes_when_completed() {
+        for (kind, want) in [("fixed+", LEAP), ("chained", YEARLY)] {
+            let mut s = mem_store(TZ).await;
+            let pairs = [
+                ("status", "iterative"),
+                ("description", "born"),
+                ("iter", YEARLY),
+                ("iter_type", kind),
+                ("scheduled", &secs(2096, 2, 29, 20)),
+            ];
+            let id = put_raw(&mut s, &pairs).await;
+            let next = s.complete(id).await.unwrap().unwrap();
+            assert_eq!(map_of(&mut s, next).await["iter"], want);
+            s.uncomplete(id).await.unwrap();
+            assert_eq!(map_of(&mut s, id).await["iter"], want);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_yearly_29_february_follows_its_edits() {
+        let mut s = mem_store(TZ).await;
+        let first = yearly_from(&mut s, "2096-02-29").await;
+        let id = s.complete(first).await.unwrap().unwrap();
+        // On 28 February, another interval keeps the 29th.
+        let mut rule = s.index.tasks[&id].repeat.clone().unwrap();
+        rule.interval = 7;
+        let patch = TaskPatch {
+            repeat: Some(Some(rule)),
+            ..Default::default()
+        };
+        s.update_task(id, patch).await.unwrap();
+        let every_7 = LEAP.replace("=1;", "=7;");
+        assert_eq!(map_of(&mut s, id).await["iter"], every_7);
+        // Another date has its own day, and 29 February has the rule again.
+        s.update_task(id, to_day("2097-06-05")).await.unwrap();
+        assert_eq!(map_of(&mut s, id).await["iter"], "FREQ=YEARLY;INTERVAL=7");
+        s.update_task(id, to_day("2104-02-29")).await.unwrap();
+        assert_eq!(map_of(&mut s, id).await["iter"], every_7);
+        goes_on(&mut s, id, &["2111-02-28"]).await;
     }
 
     #[tokio::test]

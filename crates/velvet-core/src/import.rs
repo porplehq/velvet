@@ -12,6 +12,7 @@
 //!
 //! Google's import is older and updates tasks instead ([`crate::import_google`]).
 
+use crate::current::fit_rule;
 use crate::error::Result;
 use crate::import_microsoft;
 use crate::index::Index;
@@ -545,7 +546,7 @@ fn record(
     }
     tags.sort_by(|a, b| alphabetical(a, b));
     tags.dedup();
-    TaskRecord {
+    let mut rec = TaskRecord {
         id: TaskId(id),
         title,
         details: t.details.clone(),
@@ -573,7 +574,9 @@ fn record(
         nag: None,
         priority: t.priority.clone(),
         tags,
-    }
+    };
+    fit_rule(&mut rec, None, tz);
+    rec
 }
 
 /// Puts the new tasks of each list, and of each parent, below the ones there.

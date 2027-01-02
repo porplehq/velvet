@@ -127,6 +127,14 @@ mod unix {
             now - Duration::days(70),
         );
         add(
+            case(
+                "yearly_last_of_february",
+                "FREQ=YEARLY;INTERVAL=1;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1",
+                "fixed",
+            ),
+            ny(2028, 2, 29, 9, 0),
+        );
+        add(
             case("fixed_plus_nth_weekday", "FREQ=MONTHLY;BYDAY=2TU", "f+"),
             now - Duration::days(70),
         );
