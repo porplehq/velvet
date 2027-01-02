@@ -509,19 +509,25 @@ export async function settle(page: Page): Promise<void> {
   await page.waitForFunction(() => [...document.querySelectorAll("[data-flip-id]")].every((el) => el.getAnimations().length === 0));
 }
 
+/** Shows Microsoft To Do in the import dialog, which doesn't offer it yet. Call before the dialog opens. */
+export const offerMicrosoft = (page: Page) => page.evaluate(() => localStorage.setItem("velvet.importMicrosoft", "1"));
+
+/** `holdCommands` for the commands that move a task or a list. */
+export const holdMoves = (page: Page) => holdCommands(page, ["MoveTask", "MoveList"]);
+
 /**
- * Call before `openApp`. `hold` keeps the MoveTask and MoveList commands sent from then on from reaching the core, as a core busy with
+ * Call before `openApp`. `hold` keeps the commands with these names sent from then on from reaching the core, as a core busy with
  * a sync would; `release` sends them on, in order.
  */
-export async function holdMoves(page: Page): Promise<{ hold(): Promise<void>; release(): Promise<void> }> {
-  await page.addInitScript(() => {
+export async function holdCommands(page: Page, names: string[]): Promise<{ hold(): Promise<void>; release(): Promise<void> }> {
+  await page.addInitScript((names) => {
     const held: (() => void)[] = [];
     let holding = false;
     for (const proto of [MessagePort.prototype, Worker.prototype] as { postMessage(m: unknown): void }[]) {
       const post = proto.postMessage;
       proto.postMessage = function (this: EventTarget, m: unknown) {
         const command = (m as { op?: string; command?: object } | undefined)?.command;
-        if (holding && command && ("MoveTask" in command || "MoveList" in command)) held.push(() => post.call(this, m));
+        if (holding && command && names.some((n) => n in command)) held.push(() => post.call(this, m));
         else post.call(this, m);
       };
     }
@@ -534,7 +540,7 @@ export async function holdMoves(page: Page): Promise<{ hold(): Promise<void>; re
         },
       },
     });
-  });
+  }, names);
   type W = { __move: { hold(): void; release(): void } };
   return {
     hold: () => page.evaluate(() => (window as unknown as W).__move.hold()),

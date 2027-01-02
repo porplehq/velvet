@@ -24,7 +24,7 @@ import type { CommandOutput } from "../src/core/generated/CommandOutput";
 import type { NewTask } from "../src/core/generated/NewTask";
 import type { RepeatRule } from "../src/core/generated/RepeatRule";
 import type { When } from "../src/core/generated/When";
-import { expect, openApp, signUp, test } from "./fixtures";
+import { expect, offerMicrosoft, openApp, signUp, test } from "./fixtures";
 
 /** Thursday 2026-12-03, 10:00 UTC. */
 const NOW = new Date(Date.UTC(2026, 11, 3, 10, 0));
@@ -299,6 +299,7 @@ visual("import dialog", { seed: false }, async ({ page, shot }) => {
 });
 
 visual("import preview", { seed: false }, async ({ page, shot }) => {
+  await offerMicrosoft(page);
   await page.getByRole("button", { name: "Import from another app" }).click();
   const file = path.resolve(import.meta.dirname, "../../../crates/velvet-core/tests/fixtures/microsoft_todo_small.json");
   await page.getByLabel("Microsoft To Do export file").setInputFiles(file);

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Alert, Box, Button, CssBaseline, Drawer, ThemeProvider, useMediaQuery, type Theme } from "@mui/material";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
@@ -137,6 +137,11 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
     setSettings(false);
     setImporting(true);
   }, []);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  // The button that opened the import can be gone by now (Settings closed, or the list isn't empty any more).
+  const importClosed = () => {
+    if (document.activeElement === document.body) settingsButton.current?.focus();
+  };
   const { mode } = useDeviceMode();
   const serverVersion = useServerVersion(mode === "synced", settings);
 
@@ -168,7 +173,7 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
   return (
     <Box sx={{ height: "100vh", "@supports (height: 100dvh)": { height: "100dvh" }, display: "flex", flexDirection: "column" }}>
       <GlobalShortcuts onCreate={openCreate} onNewList={() => setCreatingList(true)} onShortcuts={() => setShortcuts(true)} />
-      <TopBar route={route} lists={lists ?? []} onMenu={phone ? () => setMenuOn(route) : onMenu} onShortcuts={() => setShortcuts(true)} onSettings={() => setSettings(true)} versionsDiffer={serverVersion !== null && serverVersion !== __VELVET_VERSION__} />
+      <TopBar route={route} lists={lists ?? []} onMenu={phone ? () => setMenuOn(route) : onMenu} onShortcuts={() => setShortcuts(true)} onSettings={() => setSettings(true)} settingsButton={settingsButton} versionsDiffer={serverVersion !== null && serverVersion !== __VELVET_VERSION__} />
       {failure && <Alert severity="error">{failure.message}</Alert>}
       {updated && (
         <Alert
@@ -201,7 +206,7 @@ function Shell({ sidebarOpen, onMenu }: { sidebarOpen: boolean; onMenu: () => vo
       <EditTagsDialog open={editingTags} onClose={() => setEditingTags(false)} />
       <ShortcutsDialog open={shortcuts} onClose={() => setShortcuts(false)} />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} onImport={openImport} serverVersion={serverVersion} />
-      <ImportDialog open={importing} onClose={() => setImporting(false)} />
+      <ImportDialog open={importing} onClose={() => setImporting(false)} onExited={importClosed} />
     </Box>
   );
 }

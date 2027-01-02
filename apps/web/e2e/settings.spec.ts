@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import type { Command } from "../src/core/generated/Command";
 import type { CommandOutput } from "../src/core/generated/CommandOutput";
-import { expect, openApp, velvetAdmin, routeSync, signUp, syncTarget, test, writeSettings } from "./fixtures";
+import { expect, holdCommands, offerMicrosoft, openApp, velvetAdmin, routeSync, signUp, syncTarget, test, writeSettings } from "./fixtures";
 
 const exec = (page: Page, command: Command) => page.evaluate((c) => window.__velvet!.call<CommandOutput>({ op: "exec", command: c }), command);
 const syncNow = (page: Page) => page.evaluate(() => window.__velvet!.call({ op: "sync" }));
@@ -85,6 +85,13 @@ test("import synthetic takeout", async ({ freshPage: page }) => {
   await expect(page.getByTestId("task-title").filter({ hasText: "Imported delta" })).toBeVisible();
 });
 
+test("Microsoft To Do isn't offered yet", async ({ freshPage: page }) => {
+  await openApp(page);
+  const dialog = await openImport(page);
+  await expect(dialog.getByRole("button", { name: /^Google Tasks/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Microsoft To Do/ })).toHaveCount(0);
+});
+
 test("import shows an error for a bad file", async ({ freshPage: page }) => {
   await openApp(page);
   const dialog = await openImport(page);
@@ -109,6 +116,7 @@ const microsoftFile = path.resolve(import.meta.dirname, "../../../crates/velvet-
 
 test("Microsoft To Do: the preview says what comes over, then the tasks are there, and a second import adds nothing", async ({ freshPage: page }) => {
   await openApp(page);
+  await offerMicrosoft(page);
   // Nothing here yet: the empty list offers it.
   await page.getByTestId("empty-state").getByRole("button", { name: "Import from another app" }).click();
   const dialog = importDialog(page);
@@ -137,8 +145,67 @@ test("Microsoft To Do: the preview says what comes over, then the tasks are ther
   await expect(again.getByRole("button", { name: "Import", exact: true })).toBeDisabled();
 });
 
+test("Microsoft To Do: with the completed tasks ticked, they are imported too", async ({ freshPage: page }) => {
+  await openApp(page);
+  await offerMicrosoft(page);
+  const dialog = await openImport(page);
+  await dialog.getByLabel("Microsoft To Do export file").setInputFiles(microsoftFile);
+  await dialog.getByRole("checkbox", { name: "Completed tasks too (4)" }).check();
+  await expect(dialog.getByTestId("import-preview")).toHaveText("10 tasks in 2 lists.");
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(dialog.getByTestId("import-added")).toHaveText("Added 10 tasks");
+});
+
+test("an import can be left while it reads the file, but not while it imports", async ({ freshPage: page }) => {
+  const reading = await holdCommands(page, ["PreviewImport", "ImportTasks"]);
+  await openApp(page);
+  await offerMicrosoft(page);
+  const dialog = await openImport(page);
+  await reading.hold();
+  await dialog.getByLabel("Microsoft To Do export file").setInputFiles(microsoftFile);
+  await expect(dialog.getByText("Reading the file…")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Its answer comes after the dialog was opened again: it isn't shown.
+  await openImport(page);
+  await reading.release();
+  await page.evaluate(() => window.__velvet!.call({ op: "lists" }));
+  await expect(dialog.getByRole("button", { name: /^Microsoft To Do/ })).toBeEnabled();
+  await expect(dialog.getByTestId("import-preview")).toHaveCount(0);
+
+  await dialog.getByLabel("Microsoft To Do export file").setInputFiles(microsoftFile);
+  await expect(dialog.getByTestId("import-preview")).toBeVisible();
+  await reading.hold();
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(dialog.getByText("Importing…")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await reading.release();
+  await expect(dialog.getByTestId("import-added")).toHaveText("Added 6 tasks");
+});
+
+test("the import keeps the keyboard focus, and gives it back to Settings", async ({ freshPage: page }) => {
+  await openApp(page);
+  await offerMicrosoft(page);
+  const dialog = await openImport(page);
+  await dialog.getByLabel("Microsoft To Do export file").setInputFiles(microsoftFile);
+  await expect(dialog.getByTestId("import-preview")).toBeFocused();
+  const completed = dialog.getByRole("checkbox", { name: "Completed tasks too (4)" });
+  await completed.focus();
+  await page.keyboard.press("Space");
+  await expect(dialog.getByTestId("import-preview")).toHaveText("10 tasks in 2 lists.");
+  await expect(completed).toBeFocused();
+  await dialog.getByRole("button", { name: "Import", exact: true }).press("Enter");
+  await expect(dialog.getByTestId("import-added")).toBeFocused();
+  await dialog.getByRole("button", { name: "Close" }).press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Settings/ })).toBeFocused();
+});
+
 test("a file that isn't from Microsoft To Do shows an error, and another can be chosen", async ({ freshPage: page }) => {
   await openApp(page);
+  await offerMicrosoft(page);
   const dialog = await openImport(page);
   const file = dialog.getByLabel("Microsoft To Do export file");
   await file.setInputFiles({ name: "bad.json", mimeType: "application/json", buffer: Buffer.from("not json") });
