@@ -89,3 +89,6 @@ If %ERRORLEVEL% equ 253 (
     "%DART%" compile kernel bin/build_tool_runner.dart
     "%DART%" "%PRECOMPILED%" %*
 )
+
+REM Without this a failed link counts as a success, and the library is left out.
+exit /b %ERRORLEVEL%
